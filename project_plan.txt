@@ -1,0 +1,36 @@
+Project: Portfolio
+
+Basic Details: 
+A personal developer portfolio website to showcase projects, skills, and resume information. It needs to be fast, responsive, and visually engaging.
+
+Tech Stack: 
+React, Vite, Tailwind CSS, Framer Motion, GSAP, tsParticles.
+
+Phases:
+1. The Skeleton: Scaffold the basic layout (Navbar, Hero Section, Projects, About, Contact).
+2. Styling: Apply Tailwind CSS for a mobile-first, clean, and responsive design.
+3. Content: Populate with your actual data, project images, and links.
+4. The "Wow" Factor: Integrate scroll-triggered animations (GSAP/Framer Motion) and particle backgrounds.
+5. Deployment: Setup CI/CD and deploy via Vercel, Netlify, or GitHub Pages.
+
+AI Engine: 
+Not needed.
+
+Backend: 
+Not needed (Static site). Can add a lightweight serverless function later if a custom contact form is required.
+
+Frontend: 
+React SPA powered by Vite.
+
+Future Improvements:
+- Interactive 3D elements using Three.js / React Three Fiber.
+- Implement a Headless CMS (like Sanity or Contentful) to easily add new projects without editing code.
+- Add a persistent dark/light mode toggle with system preference detection.
+- Automatic update from Github on user permission
+
+Sketch Integration Ideas:
+- Create a dedicated "Sketches" or "Artworks" section in the portfolio gallery.
+- Use sketches as subtle background elements or textures, perhaps with a parallax scrolling effect.
+- Develop an interactive sketch viewer or modal that allows users to zoom in on details and pan around the image.
+- Animate the sketches on scroll, simulating a real-time drawing or revealing effect.
+- Feature a "sketch of the day" or a randomly selected sketch in the hero section to keep the homepage fresh.
