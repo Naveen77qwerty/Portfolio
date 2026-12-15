@@ -1,0 +1,24 @@
+---
+// A project page. Each project gets its own file like this one, so each can
+// look different. Styles in the <style> block below apply to this page only.
+import Base from '../../layouts/Base.astro';
+---
+
+<Base title="Example project" description="Placeholder project page">
+  <main class="px-7 py-6">
+    <a href="/#projects" class="label text-mute hover:text-ink">← Back</a>
+    <h1 class="project-title mt-16">Example project</h1>
+    <p class="mt-6 max-w-2xl text-lg leading-relaxed text-mute">
+      Replace this page with the project's own design.
+    </p>
+  </main>
+</Base>
+
+<style>
+  .project-title {
+    font-size: clamp(2.5rem, 8vw, 6rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+</style>

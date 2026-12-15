@@ -4,14 +4,16 @@ Basic Details:
 A personal developer portfolio website to showcase projects, skills, and resume information. It needs to be fast, responsive, and visually engaging.
 
 Tech Stack: 
-React, Vite, Tailwind CSS, Framer Motion, GSAP, tsParticles.
+Astro (static HTML, built on Vite), React islands only where something is interactive, Tailwind CSS, GSAP.
+Framer Motion only if a React island needs it. tsParticles dropped.
+Design language: taken from ../Particle-Study (black paper, bone-white ink, hairline rules, Manrope, tracked capitals).
 
 Phases:
 1. The Skeleton: Scaffold the basic layout (Navbar, Hero Section, Projects, About, Contact).
 2. Styling: Apply Tailwind CSS for a mobile-first, clean, and responsive design.
 3. Content: Populate with your actual data, project images, and links.
 4. The "Wow" Factor: Integrate scroll-triggered animations (GSAP/Framer Motion) and particle backgrounds.
-5. Deployment: Setup CI/CD and deploy via Vercel, Netlify, or GitHub Pages.
+5. Deployment: Vercel, free subdomain. Keep the output plain static files (no Vercel-only features) so it can move to GitHub Pages any time.
 
 AI Engine: 
 Not needed.
@@ -20,7 +22,7 @@ Backend:
 Not needed (Static site). Can add a lightweight serverless function later if a custom contact form is required.
 
 Frontend: 
-React SPA powered by Vite.
+Astro static site. Each project gets its own page (src/pages/projects/<slug>.astro) with its own design; the list lives in src/data/projects.js.
 
 Future Improvements:
 - Interactive 3D elements using Three.js / React Three Fiber.

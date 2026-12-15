@@ -1,0 +1,39 @@
+@import "tailwindcss";
+@import "@fontsource-variable/manrope";
+
+/* Design language carried over from Particle Study:
+   black paper, bone-white ink, one muted grey, hairline rules;
+   Manrope, tiny tracked capitals for labels. */
+@theme {
+  --color-bg: #050506;
+  --color-ink: #e9e8e4;
+  --color-mute: #7b7a76;
+  --color-line: #2a2a2e;
+
+  --font-sans: "Manrope Variable", system-ui, sans-serif;
+
+  --tracking-label: 0.18em;
+  --tracking-title: 0.42em;
+}
+
+/* Small tracked capitals: the study's voice for every label and control. */
+@utility label {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+@layer base {
+  html {
+    background: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 1px solid var(--color-ink);
+    outline-offset: 3px;
+  }
+}
