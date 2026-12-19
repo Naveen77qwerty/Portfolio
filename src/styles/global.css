@@ -120,3 +120,65 @@ html.anim:not(.ready) body {
 #lights .cust { overflow: hidden; border-style: dashed; border-color: var(--color-mute); }
 #lights .cust input { position: absolute; inset: -6px; opacity: 0; cursor: pointer; }
 #note.on { opacity: 1; }
+
+/* Custom cursor (src/scripts/cursor.ts): a dot that sticks to the pointer and a ring that trails it. */
+html.has-cursor,
+html.has-cursor * {
+  cursor: none !important;
+}
+html.has-cursor textarea,
+html.has-cursor input:not([type='range']):not([type='color']):not([type='file']):not([type='checkbox']):not([type='radio']) {
+  cursor: text !important;
+}
+.cur-dot,
+.cur-ring {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s;
+  will-change: transform;
+}
+.cur-dot i,
+.cur-ring i {
+  display: block;
+  border-radius: 50%;
+  transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.3s, background-color 0.3s;
+}
+.cur-dot i {
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  background: var(--color-ink);
+}
+.cur-ring i {
+  width: 32px;
+  height: 32px;
+  margin: -16px 0 0 -16px;
+  border: 1px solid var(--color-ink);
+  opacity: 0.5;
+}
+html.cur-on .cur-dot,
+html.cur-on .cur-ring {
+  opacity: 1;
+}
+html.cur-text .cur-dot,
+html.cur-text .cur-ring {
+  opacity: 0;
+}
+html.cur-hot .cur-ring i {
+  transform: scale(1.65);
+  opacity: 1;
+  background-color: color-mix(in srgb, var(--color-ink) 9%, transparent);
+}
+html.cur-hot .cur-dot i {
+  transform: scale(0);
+}
+html.cur-down .cur-ring i {
+  transform: scale(0.72);
+}
+html.cur-hot.cur-down .cur-ring i {
+  transform: scale(1.35);
+}
