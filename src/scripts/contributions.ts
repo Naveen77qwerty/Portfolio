@@ -3,12 +3,14 @@
 // Every day is a small pile of grains inside a faint square: more grains and brighter for busier days, with month
 // names along the top and Mon/Wed/Fri down the side. When the graph scrolls into view the grains fly in from the
 // screen edges and settle (Swarm) or rain down from the top (Melt); the pointer blows them aside and they spring back.
-// The Settings page's controls apply here, all but the trackers:
+// The Settings page's controls apply here, all but Track:
 //   Sand sliders   Drift (shimmer, and how much sand blows off the drift line), Splash, Gather, Speed, Trail
 //   Travel         Swarm / Melt: where the grains arrive from
-//   Draw           Scan (a slice of light sweeps across), Trails (streaks), Marks (ruler ticks and corner
-//                  crosses), Guide (the drift line)
-//   Light          the colour of every grain (Track, Links and the Trackers setting are not used here)
+//   Draw           Links (thin lines joining a few grains to their nearest neighbours), Scan (a slice of light
+//                  sweeps across), Trails (streaks), Marks (ruler ticks and corner crosses), Guide (the drift line)
+//   Trackers       Sparse (11) or Dense (40): how many grains Links joins up
+//   Light          the colour of every grain
+// (Track, the brackets and read-outs on the followed grains, is not used here.)
 // The squares and names are drawn on the graph's own canvas; the grains and effects live on a second, screen-sized
 // canvas laid over the page, so they can come from, and be thrown, anywhere. Without motion everything is drawn,
 // still, on the first canvas.
@@ -19,7 +21,7 @@ type Day = [date: string, count: number, level: number];
 type Sand = {
   drift: number; splash: number; gather: number; speed: number; trail: number;
   trails: boolean; melt: number; light: boolean; lightCol: string;
-  scan: boolean; marks: boolean; guide: boolean;
+  links: boolean; scan: boolean; marks: boolean; guide: boolean; nTrack: number;
   line: { x: number; y: number; a: number; side: number };
 };
 
@@ -76,6 +78,7 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
   let visible = false, started = false, t0 = 0, last = 0, raf = 0, counter = 0;
   let px = -1e4, py = -1e4;
   let summary = '', liveText = '', total = 0, hovering = false;
+  let linked: number[] = []; // the grains that Links joins up
   let squares: { x: number; y: number; l: number }[] = [];
   let months: { x: number; sx: number; text: string; right: boolean }[] = [];
   let line = { x: 0, y: 0, dx: 0, dy: 0, nx: 0, ny: 0 }; // the drift line, in graph pixels
@@ -123,6 +126,12 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
       const sd = ((hx[i] - line.x) * line.nx + (hy[i] - line.y) * line.ny) / (0.21 * gw);
       blow[i] = ph[i] / 6.283 < smooth(sd) * P.drift * 0.9 ? 1 : 0;
     }
+  };
+
+  const pickLinked = () => {
+    const want = settings.sand.nTrack;
+    const lo = bucket[5] - bucket[2] >= want ? bucket[2] : 0; // prefer busy days, if there are enough of them
+    linked = n ? Array.from({ length: want }, () => lo + Math.floor(Math.random() * (n - lo))) : [];
   };
 
   // Squares: weeks run left to right (Sunday first), days top to bottom.
@@ -194,6 +203,7 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
     if (!hovering) setText(summary);
     canvas.setAttribute('aria-label', summary);
     lineSetup();
+    pickLinked();
     paint();
   };
 
@@ -347,6 +357,25 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
       g.arc(ox + line.x, oy + line.y, 3, 0, 7);
       g.stroke();
       g.restore();
+    }
+
+    // Links: each followed grain is joined to its two nearest neighbours (no brackets or read-outs: that is Track).
+    if (A.links && linked.length) {
+      g.strokeStyle = `rgba(${sand},0.45)`;
+      g.lineWidth = 1;
+      g.beginPath();
+      linked.forEach((a, i) => {
+        const near = linked
+          .map((b, j) => ({ j, d: j === i ? 1e9 : (x[a] - x[b]) ** 2 + (y[a] - y[b]) ** 2 }))
+          .sort((p, q) => p.d - q.d)
+          .slice(0, 2);
+        for (const m of near) {
+          if (m.j <= i) continue;
+          g.moveTo(ox + x[a], oy + y[a]);
+          g.lineTo(ox + x[linked[m.j]], oy + y[linked[m.j]]);
+        }
+      });
+      g.stroke();
     }
 
   };
