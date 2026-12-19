@@ -54,6 +54,20 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
   .thumb { display: none; }
 }
 
+/* Touch screens (no hover, so no preview card) show each project's picture inside its row instead. With the text
+   reveal on, the picture is held back and slides in as its row scrolls into view; the script adds .in. */
+@media not all and (hover: hover) {
+  :global(html.anim) .thumb {
+    opacity: 0;
+    transform: translateY(24px);
+    transition: opacity 0.8s, transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  :global(html.anim) .thumb.in {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* Cursor-following preview card, only for fine pointers. */
 .preview {
   position: fixed;
@@ -109,5 +123,19 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
       });
     });
   }
-</script>
 
+  // Touch screens: reveal each project's picture as it scrolls into view (the CSS above holds it back until then).
+  const thumbs = document.querySelectorAll<HTMLElement>('.thumb');
+  if (thumbs.length) {
+    const io = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((e) => {
+          if (!e.isIntersecting) return;
+          e.target.classList.add('in');
+          io.unobserve(e.target);
+        }),
+      { threshold: 0.25 },
+    );
+    thumbs.forEach((t) => io.observe(t));
+  }
+</script>
