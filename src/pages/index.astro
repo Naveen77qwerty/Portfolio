@@ -5,8 +5,8 @@ import { profile } from '../data/profile.js';
 import Header from '../components/Header.astro';
 import ProjectIndex from '../components/ProjectIndex.astro';
 
-// The home page shows the first six; /projects/ has all of them.
-const shown = projects.slice(0, 6);
+// The home page shows the six most recent projects; /projects/ has all of them, oldest first.
+const shown = projects.slice(-6);
 
 // Contact links, each with a small icon (drawn in the text colour). Missing ones are skipped.
 const contacts = [

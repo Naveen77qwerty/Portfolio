@@ -14,8 +14,9 @@
 // The squares and names are drawn on the graph's own canvas; the grains and effects live on a second, screen-sized
 // canvas laid over the page, so they can come from, and be thrown, anywhere. Without motion everything is drawn,
 // still, on the first canvas.
-// Data arrives twice: a build-time snapshot in the page, then a fresh copy from the network. If the fresh copy is
-// different, the grains regather into the new picture.
+// Data arrives twice: a build-time snapshot in the page, then a fresh copy from the network. The grains wait (up to
+// 1.5 s) for the fresh copy before they fly in, so the animation plays once, with the latest numbers. A copy that
+// arrives later than that is swapped in without replaying it.
 
 type Day = [date: string, count: number, level: number];
 type Sand = {
@@ -89,7 +90,7 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
   let wave = new Float32Array(0), rnd = new Float32Array(0), blow = new Float32Array(0);
   let bucket = [0, 0, 0, 0, 0, 0]; // grains are stored level by level: bucket[l]..bucket[l+1]
   let ink = '233,232,228', mute = '123,122,118';
-  let visible = false, started = false, t0 = 0, last = 0, raf = 0, counter = 0;
+  let visible = false, started = false, armed = false, t0 = 0, last = 0, raf = 0, counter = 0;
   let px = -1e4, py = -1e4;
   let summary = '', liveText = '', total = 0, hovering = false;
   let linked: number[] = []; // the grains that Links joins up
@@ -461,7 +462,7 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
   };
 
   const run = () => {
-    if (!raf && visible && started) {
+    if (!raf && visible && armed) {
       last = performance.now();
       raf = requestAnimationFrame(step);
     }
@@ -496,6 +497,7 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
     if (!settings.motion) return paint();
     scatter();
     countUp();
+    armed = true;
     run();
   };
 
@@ -505,7 +507,7 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
       if (!visible) clearLayer();
       if (visible && !started) {
         started = true;
-        gather();
+        Promise.race([freshReady, new Promise((r) => setTimeout(r, 1500))]).then(gather);
       } else if (visible && settings.motion) run();
     },
     { threshold: 0.3 },
@@ -547,8 +549,10 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
   layer();
   addEventListener('resize', layer);
 
-  // Fresh copy: if it differs from what the page was built with, the grains regather into it.
-  fetch(root.dataset.url!)
+  // Fresh copy. If it differs from what the page was built with it replaces it: normally before the grains have
+  // started (they wait for it, see the observer above), so nothing is replayed; if it is very late, the graph
+  // just takes the new numbers in place.
+  const freshReady = fetch(root.dataset.url!)
     .then((r) => r.json())
     .then((data) => {
       const fresh: Day[] = data.contributions.map((d: any) => [d.date, d.count, d.level]);
@@ -557,7 +561,6 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
       root.hidden = false;
       lastW = root.clientWidth;
       build();
-      if (started) gather(); // already on screen: the new picture gathers now; otherwise when it scrolls in
     })
     .catch(() => {});
 }
