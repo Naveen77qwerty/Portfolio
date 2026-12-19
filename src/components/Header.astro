@@ -1,0 +1,55 @@
+---
+// The site header: name on the left, nav on the right (its links scroll to the home page's
+// sections). On phones the nav drops to its own row so nothing overflows. Pages other than
+// home pass `back` and get just a "← Back" link at the top left instead; anything placed
+// inside the tag goes at the top right, before the Settings link (`settings={false}` drops it,
+// for the Settings page itself).
+interface Props {
+  back?: string; // where "← Back" goes; when set, nothing else is shown
+  settings?: boolean; // with `back`: show the Settings link at the top right (default true)
+}
+const { back, settings = true } = Astro.props;
+import { profile } from '../data/profile.js';
+---
+
+<header class:list={['fixed inset-x-0 top-0 z-10 flex gap-3 bg-bg/80 px-7 py-4 backdrop-blur sm:flex-row sm:items-start sm:justify-between sm:py-5', back ? 'items-start justify-between' : 'flex-col']}>
+  {back ? (<>
+    <a href={back} data-back class="label block w-fit leading-[22.5px] text-mute hover:text-ink">← Back</a>
+    <div class="flex gap-5 leading-[22.5px]">
+      <slot />
+      {settings && <a href="/settings/" class="label block text-mute hover:text-ink">Settings</a>}
+    </div>
+  </>
+  ) : (<>
+  <a href="/" class="block">
+    <b class="block text-[15px] font-medium uppercase tracking-title">{profile.name}</b>
+    <span class="label mt-1.5 block text-mute">{profile.role}</span>
+  </a>
+  <nav class="label flex w-full justify-between gap-5 leading-[22.5px] text-mute sm:w-auto sm:justify-start">
+    <a href="#about" class="hover:text-ink">About</a>
+    <a href="#projects" class="hover:text-ink">Projects</a>
+    <a href="#contact" class="hover:text-ink">Contact</a>
+    <a href="/settings/" class="hover:text-ink">Settings</a>
+  </nav>
+  </>)}
+</header>
+
+<style>
+  /* Underline that draws in under the current link (scroll-spy sets data-active on the home page). */
+  nav a {
+    background: linear-gradient(var(--color-ink), var(--color-ink)) 0 100% / 0 1px no-repeat;
+    transition: color 0.3s, background-size 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  nav a[data-active] {
+    color: var(--color-ink);
+    background-size: 100% 1px;
+  }
+</style>
+
+<script>
+  // Other pages pad their top by the header's real height, which changes when the nav wraps.
+  const header = document.querySelector('header')!;
+  const setH = () => document.documentElement.style.setProperty('--header-h', `${header.offsetHeight}px`);
+  setH();
+  new ResizeObserver(setH).observe(header);
+</script>

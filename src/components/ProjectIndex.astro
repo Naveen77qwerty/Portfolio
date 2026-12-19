@@ -1,0 +1,113 @@
+---
+// The project list: oversized titles; hovering one slides its title and a preview follows the cursor.
+// Used by the home page (first six) and by /projects/ (all of them).
+interface Props {
+  twoColumns?: boolean; // from tablet width up, two projects per row
+  perPage?: number; // rows after this many start hidden (the page script pages through them)
+  items: { slug: string; placeholder?: boolean; href?: string; title: string; summary: string; year: number; tags: string; keywords?: string; image?: string; imageAlt?: string }[];
+}
+const { items, twoColumns = false, perPage } = Astro.props;
+const num = (i: number) => String(i + 1).padStart(2, '0');
+---
+
+<ul class:list={['index mt-10', twoColumns && 'md:grid md:grid-cols-2 md:gap-x-10']} data-index>
+  {items.map((p, i) => {
+    const Wrapper = p.placeholder ? 'div' : 'a';
+    const link = p.placeholder ? {} : { href: p.href ?? `/projects/${p.slug}`, target: p.href ? '_blank' : undefined, rel: p.href ? 'noopener noreferrer' : undefined };
+    return (
+    <li class:list={['row border-t border-line first:border-t-0', twoColumns && 'md:nth-2:border-t-0']} data-row hidden={perPage !== undefined && i >= perPage} data-search={[p.title, p.tags, p.summary, p.keywords, p.year].filter(Boolean).join(' ').toLowerCase()}>
+      <Wrapper {...link} class="grid grid-cols-[2.5rem_1fr_auto] items-baseline gap-x-4 py-6 sm:py-8">
+        <span class="label text-mute" data-num>{num(i)}</span>
+        <span>
+          <span class:list={['title block text-4xl font-medium leading-none tracking-tight', twoColumns ? 'md:text-4xl lg:text-5xl xl:text-6xl' : 'sm:text-7xl']}>{p.title}</span>
+          <span class="label mt-4 block text-mute">{p.tags}</span>
+          <span class="mt-3 block max-w-xl text-sm leading-relaxed text-mute">{p.summary}</span>
+          {p.image && <img src={p.image} alt={p.imageAlt ?? ''} class="thumb mt-5 w-full" loading="lazy" />}
+        </span>
+        <span class="label text-mute">{p.year}</span>
+      </Wrapper>
+    </li>
+    );
+  })}
+</ul>
+
+<div class="preview" data-preview aria-hidden="true">
+  {items.map((p) => (
+    <div class="pane" data-pane>
+      {p.image ? (
+        <img src={p.image} alt="" class="h-full w-full object-cover" />
+      ) : (
+        <div class="flex h-full flex-col justify-between p-4">
+          <span class="label text-mute">{p.tags}</span>
+          <span class="text-2xl font-medium leading-tight">{p.title}</span>
+        </div>
+      )}
+    </div>
+  ))}
+</div>
+
+<style>
+/* Mouse only: the title under the pointer slides over a little. */
+@media (hover: hover) {
+  .title { transition: transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .row:hover .title { transform: translateX(0.75rem); }
+  .thumb { display: none; }
+}
+
+/* Cursor-following preview card, only for fine pointers. */
+.preview {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 20;
+  width: 20rem;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--color-line);
+  background: var(--color-bg);
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.92);
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .preview { display: block; }
+}
+.pane { position: absolute; inset: 0; opacity: 0; transition: opacity 0.25s; }
+</style>
+
+<script>
+  import gsap from 'gsap';
+
+  const list = document.querySelector<HTMLElement>('[data-index]');
+  const card = document.querySelector<HTMLElement>('[data-preview]');
+
+  if (list && card && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const panes = card.querySelectorAll<HTMLElement>('[data-pane]');
+    const rows = list.querySelectorAll<HTMLElement>('[data-row]');
+    const x = gsap.quickTo(card, 'x', { duration: calm ? 0 : 0.6, ease: 'power3' });
+    const y = gsap.quickTo(card, 'y', { duration: calm ? 0 : 0.6, ease: 'power3' });
+    const place = (e: PointerEvent) => [e.clientX + 28, e.clientY - card.offsetHeight / 2] as const;
+
+    list.addEventListener('pointerenter', (e) => {
+      const [px, py] = place(e);
+      gsap.set(card, { x: px, y: py });
+      gsap.to(card, { opacity: 1, scale: 1, duration: calm ? 0 : 0.35, ease: 'power3.out' });
+    });
+    list.addEventListener('pointermove', (e) => {
+      const [px, py] = place(e);
+      x(px);
+      y(py);
+    });
+    list.addEventListener('pointerleave', () => {
+      gsap.to(card, { opacity: 0, scale: 0.92, duration: calm ? 0 : 0.25 });
+    });
+    rows.forEach((row, i) => {
+      row.addEventListener('pointerenter', () => {
+        panes.forEach((p, j) => (p.style.opacity = j === i ? '1' : '0'));
+      });
+    });
+  }
+</script>
+
