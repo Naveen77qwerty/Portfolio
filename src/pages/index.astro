@@ -4,7 +4,6 @@ import { projects } from '../data/projects.js';
 import { profile } from '../data/profile.js';
 import Header from '../components/Header.astro';
 import ProjectIndex from '../components/ProjectIndex.astro';
-import ContributionGraph from '../components/ContributionGraph.astro';
 
 // The home page shows the first six; /projects/ has all of them.
 const shown = projects.slice(0, 6);
@@ -86,12 +85,9 @@ const contacts = [
     </section>
 
     <section id="projects" class="py-16">
-      <div class="flex flex-col gap-x-10 gap-y-6 sm:flex-row sm:items-end sm:justify-between">
-        <h2 class="text-3xl font-medium leading-none tracking-tight text-mute sm:text-5xl" data-title>
-          <a href="/projects/" class="inline-flex items-baseline gap-3 hover:text-ink">Projects<span class="text-xl sm:text-3xl" aria-hidden="true">→</span></a>
-        </h2>
-        <ContributionGraph />
-      </div>
+      <h2 class="text-3xl font-medium leading-none tracking-tight text-mute sm:text-5xl" data-title>
+        <a href="/projects/" class="inline-flex items-baseline gap-3 hover:text-ink">Projects<span class="text-xl sm:text-3xl" aria-hidden="true">→</span></a>
+      </h2>
 
       <ProjectIndex items={shown} twoColumns />
 
