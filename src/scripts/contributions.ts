@@ -36,7 +36,7 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
   const LM = 38, TM = 16; // room for the day names on the left and the month names on top
   const MIN_CELL = 7; // fewer weeks are shown rather than squares smaller than this
   const MAX_CELL = 10;
-  const GRAINS = [5, 14, 24, 36, 50]; // per square, by level
+  const GRAINS = [1, 14, 24, 36, 50]; // per square, by level (a day with no contributions gets a single grain)
   const ALPHA_DARK = [0.3, 0.55, 0.72, 0.86, 1]; // grain opacity by level, on black paper
   const ALPHA_LIGHT = [0.5, 0.7, 0.84, 0.94, 1]; // on white paper dark grains need to be bolder to read
   const BASE = [0.07, 0.1, 0.13, 0.16, 0.2]; // square fill by level, under the grains
