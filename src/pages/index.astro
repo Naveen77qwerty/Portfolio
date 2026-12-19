@@ -1,56 +1,207 @@
 ---
 import Base from '../layouts/Base.astro';
 import { projects } from '../data/projects.js';
+import { profile } from '../data/profile.js';
+import Header from '../components/Header.astro';
+import ProjectIndex from '../components/ProjectIndex.astro';
+import ContributionGraph from '../components/ContributionGraph.astro';
+
+// The home page shows the first six; /projects/ has all of them.
+const shown = projects.slice(0, 6);
+
+// Contact links, each with a small icon (drawn in the text colour). Missing ones are skipped.
+const contacts = [
+  profile.email && {
+    href: `mailto:${profile.email}`,
+    label: profile.email,
+    box: '0 0 16 16',
+    icon: '<rect x="1.5" y="3" width="13" height="10" rx="1.5" /><path d="m2 4.5 6 4.5 6-4.5" />',
+  },
+  {
+    href: profile.github,
+    label: 'GitHub',
+    box: '0 0 16 16',
+    fill: true,
+    icon: '<path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z" />',
+  },
+  {
+    href: profile.linkedin,
+    label: 'LinkedIn',
+    box: '0 0 16 16',
+    icon: '<rect x="1.5" y="1.5" width="13" height="13" rx="2" /><path d="M5 7v4.5M5 4.7v.1M8 11.5V7m0 2c0-1.2.8-2 1.9-2s1.6.7 1.6 2v2.5" />',
+  },
+  {
+    href: profile.instagram,
+    label: 'Instagram',
+    box: '0 0 16 16',
+    icon: '<rect x="1.5" y="1.5" width="13" height="13" rx="4" /><circle cx="8" cy="8" r="3" /><path d="M11.8 4.2v.1" />',
+  },
+].filter(Boolean) as { href: string; label: string; box: string; icon: string; fill?: boolean }[];
 ---
 
-<Base title="Portfolio">
-  <header class="fixed inset-x-0 top-0 z-10 flex items-start justify-between bg-bg/80 px-7 py-5 backdrop-blur">
-    <a href="/" class="block">
-      <b class="block text-[15px] font-medium tracking-title">YOUR NAME</b>
-      <span class="label mt-1.5 block text-mute">Developer · Designer</span>
-    </a>
-    <nav class="label flex gap-5 text-mute">
-      <a href="#projects" class="hover:text-ink">Projects</a>
-      <a href="#about" class="hover:text-ink">About</a>
-      <a href="#contact" class="hover:text-ink">Contact</a>
-    </nav>
-  </header>
+<Base title={`${profile.name} · Portfolio`} description={profile.tagline} settings={false}>
+  <Header />
 
   <main class="px-7">
     <section id="hero" class="flex min-h-dvh flex-col justify-end pb-16">
-      <p class="label text-mute">Hero</p>
+      <p class="label text-mute">{profile.role}</p>
       <h1 class="mt-4 max-w-3xl text-4xl font-medium leading-tight sm:text-6xl">
-        One line about what you build.
+        {profile.tagline}
       </h1>
     </section>
 
-    <section id="projects" class="border-t border-line py-16">
-      <p class="label text-mute">Projects</p>
-      <ul class="mt-8">
-        {projects.map((p) => (
-          <li class="border-b border-line">
-            <a href={`/projects/${p.slug}`} class="group flex items-baseline justify-between gap-6 py-5">
-              <span>
-                <span class="label block group-hover:text-ink">{p.title}</span>
-                <span class="mt-1 block text-sm text-mute">{p.summary}</span>
-              </span>
-              <span class="label text-mute">{p.year}</span>
-            </a>
-          </li>
+    <section id="about" class="py-16">
+      <h2 class="text-3xl font-medium leading-none tracking-tight text-mute sm:text-5xl" data-title>About Me</h2>
+      {profile.about.map((p) => <p class="mt-6 max-w-2xl text-lg leading-relaxed">{p}</p>)}
+      <div class="mt-10 max-w-3xl">
+        <div class="flex flex-wrap items-center gap-x-8 gap-y-3">
+          <button
+            type="button"
+            class="more label inline-flex items-center gap-2 border-b border-line pb-1 text-mute hover:border-ink hover:text-ink"
+            aria-expanded="false"
+            aria-controls="technologies"
+            data-more-btn
+          >
+            <span>Technologies</span><svg class="chev" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M2 4.5 6 8.5 10 4.5" /></svg>
+          </button>
+          <a
+            href={profile.resume}
+            download={`${profile.name}-Resume.pdf`}
+            class="label inline-flex items-center gap-2 border-b border-line pb-1 text-mute hover:border-ink hover:text-ink"
+          >
+            <span>Resume</span><svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M6 1.5v7m0 0L3 5.5m3 3 3-3M2 10.5h8" /></svg>
+          </a>
+        </div>
+        <div id="technologies" class="mt-6">
+          {profile.skills.map((g) => (
+            <div class="grid gap-x-8 gap-y-2 border-t border-line py-4 sm:grid-cols-[13rem_1fr]" data-more hidden>
+              <p class="label text-mute">{g.group}</p>
+              <ul class="flex flex-wrap gap-x-6 gap-y-1">
+                {g.items.map((s) => <li>{s}</li>)}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <section id="projects" class="py-16">
+      <div class="flex flex-col gap-x-10 gap-y-6 sm:flex-row sm:items-end sm:justify-between">
+        <h2 class="text-3xl font-medium leading-none tracking-tight text-mute sm:text-5xl" data-title>
+          <a href="/projects/" class="inline-flex items-baseline gap-3 hover:text-ink">Projects<span class="text-xl sm:text-3xl" aria-hidden="true">→</span></a>
+        </h2>
+        <ContributionGraph />
+      </div>
+
+      <ProjectIndex items={shown} twoColumns />
+
+      {projects.length > shown.length && (
+        <a href="/projects/" class="label mt-8 inline-block border-b border-line pb-1 text-mute hover:border-ink hover:text-ink">
+          All projects ({projects.length}) →
+        </a>
+      )}
+    </section>
+
+    <section id="contact" class="py-16">
+      <h2 class="text-3xl font-medium leading-none tracking-tight text-mute sm:text-5xl" data-title>Contact</h2>
+      <div class="mt-6 flex flex-wrap gap-x-8 gap-y-3">
+        {contacts.map((c) => (
+          <a href={c.href} class="label inline-flex items-center gap-2.5 border-b border-line pb-1 hover:border-ink">
+            <svg viewBox={c.box} width="14" height="14" fill={c.fill ? 'currentColor' : 'none'} stroke={c.fill ? 'none' : 'currentColor'} stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={c.icon} />
+            {c.label}
+          </a>
         ))}
-      </ul>
-    </section>
-
-    <section id="about" class="border-t border-line py-16">
-      <p class="label text-mute">About</p>
-      <p class="mt-6 max-w-2xl text-lg leading-relaxed">A short paragraph about you.</p>
-    </section>
-
-    <section id="contact" class="border-t border-line py-16">
-      <p class="label text-mute">Contact</p>
-      <a href="mailto:you@example.com" class="label mt-6 inline-block border-b border-line pb-1 hover:border-ink">
-        you@example.com
-      </a>
+      </div>
     </section>
   </main>
 </Base>
+
+<style>
+  /* Scroll-spy: the section you are in gets its title turned from grey to full ink. */
+  [data-title] { transition: color 0.4s; }
+  section[data-active] [data-title] { color: var(--color-ink); }
+
+  .chev { transition: transform 0.3s; }
+  .more[aria-expanded='true'] .chev { transform: rotate(180deg); }
+</style>
+
+<script>
+  // Nav links glide to their section instead of jumping, and the URL stays "/".
+  import gsap from 'gsap';
+  import { ScrollToPlugin } from 'gsap/ScrollToPlugin';
+  gsap.registerPlugin(ScrollToPlugin);
+
+  // The header is fixed, so a section only "lines up" when its top rule sits right under it.
+  const header = document.querySelector('header')!;
+
+  // Arriving from another page (/#projects): line up the same way, then keep the URL clean.
+  if (location.hash) {
+    try {
+      const t = document.querySelector(location.hash);
+      if (t) {
+        history.replaceState(null, '', location.pathname);
+        requestAnimationFrame(() => scrollTo(0, t.getBoundingClientRect().top + scrollY - header.offsetHeight));
+      }
+    } catch {}
+  }
+
+  document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]').forEach((link) => {
+    link.addEventListener('click', (e) => {
+      const target = document.querySelector(link.getAttribute('href')!);
+      if (!target) return;
+      e.preventDefault();
+      const { motion, speed } = (window as any).__settings as { motion: boolean; speed: number };
+      gsap.to(window, {
+        scrollTo: { y: target, offsetY: header.offsetHeight, autoKill: motion },
+        duration: motion ? 1.4 / speed : 0,
+        ease: 'power3.inOut',
+      });
+    });
+  });
+
+  // Scroll-spy: mark the last section whose top has passed 40% of the viewport.
+  const spy = ['about', 'projects', 'contact'].map((id) => ({
+    section: document.getElementById(id)!,
+    link: document.querySelector<HTMLAnchorElement>(`nav a[href="#${id}"]`)!,
+  }));
+  let pending = false;
+  const update = () => {
+    pending = false;
+    const line = innerHeight * 0.4;
+    const atBottom = scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+    let current = atBottom ? spy[spy.length - 1] : [...spy].reverse().find((s) => s.section.getBoundingClientRect().top <= line);
+    spy.forEach((s) => {
+      const on = s === current;
+      s.section.toggleAttribute('data-active', on);
+      s.link.toggleAttribute('data-active', on);
+      on ? s.link.setAttribute('aria-current', 'location') : s.link.removeAttribute('aria-current');
+    });
+  };
+  addEventListener('scroll', () => pending || ((pending = true), requestAnimationFrame(update)), { passive: true });
+  addEventListener('resize', update);
+  update();
+
+  // "Technologies" fans the whole block in (and back out): rows one by one, their items after them.
+  const rows = [...document.querySelectorAll<HTMLElement>('[data-more]')];
+  const btn = document.querySelector<HTMLButtonElement>('[data-more-btn]')!;
+  btn.addEventListener('click', () => {
+    const open = btn.getAttribute('aria-expanded') !== 'true';
+    btn.setAttribute('aria-expanded', String(open));
+    const { motion, speed } = (window as any).__settings as { motion: boolean; speed: number };
+    const k = motion ? 1 / speed : 0;
+    const items = rows.flatMap((r) => [...r.querySelectorAll('li, p')]);
+    gsap.killTweensOf([...rows, ...items]);
+    if (open) {
+      rows.forEach((r) => (r.hidden = false));
+      gsap.fromTo(rows, { opacity: 0 }, { opacity: 1, duration: 0.4 * k, stagger: 0.1 * k, ease: 'power2.out' });
+      gsap.fromTo(items, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.6 * k, stagger: 0.03 * k, delay: 0.1 * k, ease: 'power3.out' });
+    } else {
+      gsap.to(rows, {
+        opacity: 0,
+        duration: 0.25 * k,
+        stagger: { each: 0.04 * k, from: 'end' },
+        onComplete: () => rows.forEach((r) => (r.hidden = true)),
+      });
+    }
+  });
+</script>
