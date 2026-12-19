@@ -37,3 +37,86 @@
     outline-offset: 3px;
   }
 }
+
+/* Text reveal: each word sits in a clipping mask and slides up into place.
+   The page stays hidden until src/scripts/motion.ts has split the words, so
+   nothing flashes. A timeout in Base.astro lifts the cover if the script fails. */
+html.anim:not(.ready) body {
+  opacity: 0;
+}
+.w {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding: 0.08em 0 0.14em;
+  margin: -0.08em 0 -0.14em;
+}
+.wi {
+  display: inline-block;
+  will-change: transform;
+}
+
+/* Custom range slider: a hairline with a filled part and a small square handle.
+   --p (0-100%) is set from script. */
+.slider {
+  appearance: none;
+  width: 100%;
+  height: 18px;
+  background: transparent;
+  cursor: pointer;
+  --p: 50%;
+}
+.slider::-webkit-slider-runnable-track {
+  height: 1px;
+  background: linear-gradient(to right, var(--color-ink) var(--p), var(--color-line) var(--p));
+}
+.slider::-moz-range-track {
+  height: 1px;
+  background: linear-gradient(to right, var(--color-ink) var(--p), var(--color-line) var(--p));
+}
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 9px;
+  height: 9px;
+  margin-top: -4px;
+  border: 0;
+  border-radius: 0;
+  background: var(--color-ink);
+}
+.slider::-moz-range-thumb {
+  width: 9px;
+  height: 9px;
+  border: 0;
+  border-radius: 0;
+  background: var(--color-ink);
+}
+.slider:focus-visible {
+  outline-offset: 0;
+}
+
+/* Light mode: the same palette on paper. Utilities read these variables, so
+   swapping them re-themes everything. Toggled from Settings via data-theme. */
+:root {
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-bg: #f2f1ed;
+  --color-ink: #0e0e10;
+  --color-mute: #6a6964;
+  --color-line: #d6d4cd;
+}
+
+/* Settings page: bits the Particle Study script creates itself (pictures, light swatches, toasts). */
+#pics { display: flex; flex-wrap: wrap; gap: 8px; }
+#pics .pic, #pics .add { position: relative; width: 42px; height: 42px; padding: 0; border: 1px solid var(--color-line); color: var(--color-mute); background: none; cursor: pointer; }
+#pics .pic[aria-pressed='true'] { border-color: var(--color-ink); }
+#pics .pic canvas { display: block; width: 100%; height: 100%; }
+#pics .pic i { display: none; }
+#pics .add { font-size: 16px; }
+#lights .sw, #lights .cust { position: relative; flex: none; width: 20px; height: 20px; padding: 0; border: 1px solid var(--color-line); border-radius: 9999px; }
+#lights .sw[aria-pressed='true'] { outline: 1px solid var(--color-ink); outline-offset: 3px; }
+#lights .sw::after, #lights .cust::after { content: ''; position: absolute; inset: -6px; }
+#lights .cust { overflow: hidden; border-style: dashed; border-color: var(--color-mute); }
+#lights .cust input { position: absolute; inset: -6px; opacity: 0; cursor: pointer; }
+#note.on { opacity: 1; }

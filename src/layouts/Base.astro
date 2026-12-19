@@ -4,9 +4,10 @@ import '../styles/global.css';
 interface Props {
   title: string;
   description?: string;
+  settings?: boolean; // false on pages that should not show the floating Settings link
 }
 
-const { title, description = 'Developer portfolio' } = Astro.props;
+const { title, description = 'Developer portfolio', settings = true } = Astro.props;
 ---
 
 <html lang="en">
@@ -19,8 +20,50 @@ const { title, description = 'Developer portfolio' } = Astro.props;
     <meta name="description" content={description} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
+    <!-- Read saved settings before first paint so the text intro never flashes. -->
+    <script is:inline>
+      (function () {
+        var s = {};
+        try { s = JSON.parse(localStorage.getItem('portfolio-settings') || '{}') || {}; } catch (e) {}
+        var calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var speed = Number(s.speed);
+        // The Settings page's sand controls (sliders, draw switches, light, drift line) also shape the sand in the
+        // contribution graph, so they live in the saved settings, with the Particle Study's own defaults.
+        var saved = s.sand || {};
+        var sand = { drift: 80, splash: 70, gather: 33, speed: 85, trail: 45 };
+        for (var k in sand) { var n = Number(saved[k]); if (saved[k] != null && n >= 0 && n <= 100) sand[k] = n; }
+        var flags = { trails: false, light: false, track: true, links: true, scan: false, marks: true, guide: true };
+        for (var f in flags) sand[f] = typeof saved[f] === 'boolean' ? saved[f] : flags[f];
+        sand.melt = saved.melt === 1 ? 1 : 0;
+        sand.nTrack = saved.nTrack === 40 ? 40 : 11;
+        sand.lightCol = /^#[0-9a-f]{6}$/i.test(saved.lightCol) ? saved.lightCol : '#ffe9c4';
+        var L = saved.line || {};
+        var ok = typeof L.x === 'number' && typeof L.y === 'number' && typeof L.a === 'number' && isFinite(L.x + L.y + L.a) && (L.side === 1 || L.side === -1);
+        sand.line = ok ? { x: L.x, y: L.y, a: L.a, side: L.side } : { x: 0.42, y: 0, a: Math.PI / 2 - 0.12, side: -1 };
+        window.__settings = {
+          motion: typeof s.motion === 'boolean' ? s.motion : !calm,
+          speed: speed >= 0.25 && speed <= 2 ? speed : 1,
+          theme: s.theme === 'light' ? 'light' : 'dark',
+          sand: sand,
+        };
+        document.documentElement.dataset.theme = window.__settings.theme;
+        if (window.__settings.motion) {
+          var html = document.documentElement;
+          html.classList.add('anim');
+          setTimeout(function () { html.classList.add('ready'); }, 1500);
+        }
+      })();
+    </script>
   </head>
   <body class="min-h-dvh">
     <slot />
+    {settings && (
+      <a href="/settings/" class="label fixed right-7 top-4 z-30 sm:top-5 leading-[22.5px] text-mute hover:text-ink">Settings</a>
+    )}
+    <script>
+      import '../scripts/motion.ts';
+      import '../scripts/back.ts';
+      import '../scripts/notify.ts';
+    </script>
   </body>
 </html>
