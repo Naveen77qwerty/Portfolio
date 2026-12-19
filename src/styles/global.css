@@ -148,15 +148,15 @@ html.has-cursor input:not([type='range']):not([type='color']):not([type='file'])
   transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.3s, background-color 0.3s;
 }
 .cur-dot i {
-  width: 6px;
-  height: 6px;
-  margin: -3px 0 0 -3px;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
   background: var(--color-ink);
 }
 .cur-ring i {
-  width: 32px;
-  height: 32px;
-  margin: -16px 0 0 -16px;
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
   border: 1px solid var(--color-ink);
   opacity: 0.5;
 }
@@ -169,7 +169,7 @@ html.cur-text .cur-ring {
   opacity: 0;
 }
 html.cur-hot .cur-ring i {
-  transform: scale(1.65);
+  transform: scale(1.7);
   opacity: 1;
   background-color: color-mix(in srgb, var(--color-ink) 9%, transparent);
 }

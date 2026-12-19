@@ -21,8 +21,10 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
         <span>
           <span class:list={['title block text-4xl font-medium leading-none tracking-tight', twoColumns ? 'md:text-4xl lg:text-5xl xl:text-6xl' : 'sm:text-7xl']}>{p.title}</span>
           <span class="label mt-4 block text-mute">{p.tags}</span>
-          <span class="mt-3 block max-w-xl text-sm leading-relaxed text-mute">{p.summary}</span>
-          {p.image && <img src={p.image} alt={p.imageAlt ?? ''} class="thumb mt-5 w-full" loading="lazy" />}
+          <span class="detail block">
+            <span class="mt-3 block max-w-xl text-sm leading-relaxed text-mute">{p.summary}</span>
+            <span class="cta label mt-4 text-ink">{p.placeholder ? 'Coming soon' : p.href ? 'Open on GitHub ↗' : 'View project →'}</span>
+          </span>
         </span>
         <span class="label text-mute">{p.year}</span>
       </Wrapper>
@@ -35,7 +37,7 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
   {items.map((p) => (
     <div class="pane" data-pane>
       {p.image ? (
-        <img src={p.image} alt="" class="h-full w-full object-cover" />
+        <img src={p.image} alt="" class="h-full w-full object-cover" loading="lazy" />
       ) : (
         <div class="flex h-full flex-col justify-between p-4">
           <span class="label text-mute">{p.tags}</span>
@@ -51,18 +53,24 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
 @media (hover: hover) {
   .title { transition: transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1); }
   .row:hover .title { transform: translateX(0.75rem); }
-  .thumb { display: none; }
 }
 
-/* Touch screens (no hover, so no preview card) show each project's picture inside its row instead. With the text
-   reveal on, the picture is held back and slides in as its row scrolls into view; the script adds .in. */
+/* Touch screens have no hover, so no preview card and no picture: a row shows its number, title, tags and year, and
+   the rest (the summary and a prompt to open it) comes in as the row scrolls up the screen; the script adds .in.
+   With the text reveal off it is simply there. */
+.cta {
+  display: none;
+}
 @media not all and (hover: hover) {
-  :global(html.anim) .thumb {
-    opacity: 0;
-    transform: translateY(24px);
-    transition: opacity 0.8s, transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+  .cta {
+    display: block;
   }
-  :global(html.anim) .thumb.in {
+  :global(html.anim) .detail {
+    opacity: 0;
+    transform: translateY(18px);
+    transition: opacity 0.7s, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  :global(html.anim) .detail.in {
     opacity: 1;
     transform: none;
   }
@@ -124,9 +132,9 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
     });
   }
 
-  // Touch screens: reveal each project's picture as it scrolls into view (the CSS above holds it back until then).
-  const thumbs = document.querySelectorAll<HTMLElement>('.thumb');
-  if (thumbs.length) {
+  // Touch screens: a row's details come in once its row has climbed into the upper part of the screen.
+  const details = document.querySelectorAll<HTMLElement>('.detail');
+  if (details.length) {
     const io = new IntersectionObserver(
       (entries) =>
         entries.forEach((e) => {
@@ -134,8 +142,8 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
           e.target.classList.add('in');
           io.unobserve(e.target);
         }),
-      { threshold: 0.25 },
+      { threshold: 0.2, rootMargin: '0px 0px -22% 0px' },
     );
-    thumbs.forEach((t) => io.observe(t));
+    details.forEach((d) => io.observe(d));
   }
 </script>
