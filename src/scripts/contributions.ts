@@ -36,8 +36,9 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
   const LM = 38, TM = 16; // room for the day names on the left and the month names on top
   const MIN_CELL = 7; // fewer weeks are shown rather than squares smaller than this
   const MAX_CELL = 10;
-  const GRAINS = [2, 7, 12, 18, 26]; // per square, by level
-  const ALPHA = [0.24, 0.5, 0.68, 0.84, 1];
+  const GRAINS = [5, 14, 24, 36, 50]; // per square, by level
+  const ALPHA_DARK = [0.3, 0.55, 0.72, 0.86, 1]; // grain opacity by level, on black paper
+  const ALPHA_LIGHT = [0.5, 0.7, 0.84, 0.94, 1]; // on white paper dark grains need to be bolder to read
   const BASE = [0.07, 0.1, 0.13, 0.16, 0.2]; // square fill by level, under the grains
   const NAME_W = 26; // room a month name takes, px
   const MONTH = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -50,6 +51,8 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
   const speedOf = (v: number) => 0.1 * Math.pow(15, v);
   const fadeOf = (v: number) => 0.3 * Math.pow(0.02, v);
   const P = { speed: 1, radius: 30, force: 700, hang: 1, wobble: 0.38, trail: 0, drift: 0.8, light: '255,233,196' };
+  let lightPaper = document.documentElement.dataset.theme === 'light';
+  let lightRaw = [255, 233, 196];
   const readSand = () => {
     const a = settings.sand;
     P.speed = speedOf(a.speed / 100);
@@ -61,7 +64,18 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
     // streak length: the trail's fade time in seconds (as the slider read-out shows it), kept to a sensible length
     P.trail = a.trails ? Math.min(1, 3 / -Math.log(1 - fadeOf(a.trail / 100)) / 60) * 0.35 : 0;
     const hex = /^#[0-9a-f]{6}$/i.test(a.lightCol) ? a.lightCol.slice(1) : 'ffe9c4';
-    P.light = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',');
+    lightRaw = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    tint();
+  };
+  // The light's colour as the grains use it: a pale colour on white paper (or a very dark one on black) would
+  // vanish, so it is scaled to a visible brightness, keeping its hue.
+  const tint = () => {
+    const [r, g, b] = lightRaw;
+    const L = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    let k = 1;
+    if (lightPaper && L > 0.35) k = 0.35 / L;
+    else if (!lightPaper && L < 0.4) k = 0.4 / Math.max(L, 0.05);
+    P.light = [r, g, b].map((v) => Math.min(255, Math.round(v * k))).join(',');
   };
   readSand();
 
@@ -93,6 +107,8 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
     };
     ink = parse('--color-ink', ink);
     mute = parse('--color-mute', mute);
+    lightPaper = document.documentElement.dataset.theme === 'light';
+    tint();
   };
 
   const setText = (text: string) => (live.textContent = text);
@@ -143,7 +159,7 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
     weeks = Math.min(cols, Math.max(8, Math.floor((W - LM + GAP) / (MIN_CELL + GAP))));
     cell = Math.min(MAX_CELL, (W - LM + GAP) / weeks - GAP);
     col0 = cols - weeks;
-    gs = Math.max(1, Math.min(1.5, cell / 6));
+    gs = Math.max(1, Math.min(1.5, cell / 6)) * (lightPaper ? 1.15 : 1);
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     gw = weeks * (cell + GAP) - GAP;
     gh = 7 * (cell + GAP) - GAP;
@@ -273,7 +289,7 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
     // fading as it goes, and reforms where it started.
     const lift = 40 + 80 * P.drift;
     for (let l = 0; l < 5; l++) {
-      g.fillStyle = `rgba(${sand},${ALPHA[l]})`;
+      g.fillStyle = `rgba(${sand},${(lightPaper ? ALPHA_LIGHT : ALPHA_DARK)[l]})`;
       for (let i = bucket[l]; i < bucket[l + 1]; i++) {
         const w = still ? 0 : Math.sin(t * 0.9 + ph[i]) * P.wobble;
         let gx = x[i] + w, gy = y[i] - w;
