@@ -63,6 +63,15 @@ const contacts = [
           >
             <span>Technologies</span><svg class="chev" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M2 4.5 6 8.5 10 4.5" /></svg>
           </button>
+          <button
+            type="button"
+            class="more label inline-flex items-center gap-2 border-b border-line pb-1 text-mute hover:border-ink hover:text-ink"
+            aria-expanded="false"
+            aria-controls="certifications"
+            data-more-btn
+          >
+            <span>Certifications</span><svg class="chev" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M2 4.5 6 8.5 10 4.5" /></svg>
+          </button>
           <a
             href={profile.resume}
             download={`${profile.name}-Resume.pdf`}
@@ -71,15 +80,32 @@ const contacts = [
             <span>Resume</span><svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M6 1.5v7m0 0L3 5.5m3 3 3-3M2 10.5h8" /></svg>
           </a>
         </div>
-        <div id="technologies" class="mt-6">
-          {profile.skills.map((g) => (
-            <div class="grid gap-x-8 gap-y-2 border-t border-line py-4 sm:grid-cols-[13rem_1fr]" data-more hidden>
-              <p class="label text-mute">{g.group}</p>
-              <ul class="flex flex-wrap gap-x-6 gap-y-1">
-                {g.items.map((s) => <li>{s}</li>)}
-              </ul>
-            </div>
-          ))}
+        <div class="mt-6">
+          <div id="technologies">
+            {profile.skills.map((g) => (
+              <div class="grid gap-x-8 gap-y-2 border-t border-line py-4 sm:grid-cols-[13rem_1fr]" data-more hidden>
+                <p class="label text-mute">{g.group}</p>
+                <ul class="flex flex-wrap gap-x-6 gap-y-1">
+                  {g.items.map((s) => <li>{s}</li>)}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <div id="certifications">
+            {profile.certifications.map((g) => (
+              <div class="grid gap-x-8 gap-y-2 border-t border-line py-4 sm:grid-cols-[13rem_1fr]" data-more hidden>
+                <p class="label text-mute">{g.issuer}</p>
+                <ul class="flex flex-col gap-y-1">
+                  {g.items.map((c) => (
+                    <li>
+                      {c.url ? <a href={c.url} target="_blank" rel="noopener noreferrer" class="hover:underline">{c.name}</a> : c.name}
+                      <span class="text-mute"> · {c.year}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </section>
@@ -177,27 +203,28 @@ const contacts = [
   addEventListener('resize', update);
   update();
 
-  // "Technologies" fans the whole block in (and back out): rows one by one, their items after them.
-  const rows = [...document.querySelectorAll<HTMLElement>('[data-more]')];
-  const btn = document.querySelector<HTMLButtonElement>('[data-more-btn]')!;
-  btn.addEventListener('click', () => {
-    const open = btn.getAttribute('aria-expanded') !== 'true';
-    btn.setAttribute('aria-expanded', String(open));
-    const { motion, speed } = (window as any).__settings as { motion: boolean; speed: number };
-    const k = motion ? 1 / speed : 0;
-    const items = rows.flatMap((r) => [...r.querySelectorAll('li, p')]);
-    gsap.killTweensOf([...rows, ...items]);
-    if (open) {
-      rows.forEach((r) => (r.hidden = false));
-      gsap.fromTo(rows, { opacity: 0 }, { opacity: 1, duration: 0.4 * k, stagger: 0.1 * k, ease: 'power2.out' });
-      gsap.fromTo(items, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.6 * k, stagger: 0.03 * k, delay: 0.1 * k, ease: 'power3.out' });
-    } else {
-      gsap.to(rows, {
-        opacity: 0,
-        duration: 0.25 * k,
-        stagger: { each: 0.04 * k, from: 'end' },
-        onComplete: () => rows.forEach((r) => (r.hidden = true)),
-      });
-    }
+  // "Technologies" and "Certifications" each fan their block in (and back out): rows one by one, their items after them.
+  document.querySelectorAll<HTMLButtonElement>('[data-more-btn]').forEach((btn) => {
+    const rows = [...document.getElementById(btn.getAttribute('aria-controls')!)!.querySelectorAll<HTMLElement>('[data-more]')];
+    btn.addEventListener('click', () => {
+      const open = btn.getAttribute('aria-expanded') !== 'true';
+      btn.setAttribute('aria-expanded', String(open));
+      const { motion, speed } = (window as any).__settings as { motion: boolean; speed: number };
+      const k = motion ? 1 / speed : 0;
+      const items = rows.flatMap((r) => [...r.querySelectorAll('li, p')]);
+      gsap.killTweensOf([...rows, ...items]);
+      if (open) {
+        rows.forEach((r) => (r.hidden = false));
+        gsap.fromTo(rows, { opacity: 0 }, { opacity: 1, duration: 0.4 * k, stagger: 0.1 * k, ease: 'power2.out' });
+        gsap.fromTo(items, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.6 * k, stagger: 0.03 * k, delay: 0.1 * k, ease: 'power3.out' });
+      } else {
+        gsap.to(rows, {
+          opacity: 0,
+          duration: 0.25 * k,
+          stagger: { each: 0.04 * k, from: 'end' },
+          onComplete: () => rows.forEach((r) => (r.hidden = true)),
+        });
+      }
+    });
   });
 </script>

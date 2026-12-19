@@ -19,6 +19,11 @@ export const profile = {
   ],
   // The resume the About button downloads. Put your PDF at public/resume.pdf.
   resume: '/resume.pdf',
+  // PLACEHOLDERS: replace with your real certifications. One row per issuer; `url` (optional) links to the credential.
+  certifications: [
+    { issuer: 'Issuer name', items: [{ name: 'Certification name', year: 2026 }, { name: 'Another certification', year: 2025 }] },
+    { issuer: 'Another issuer', items: [{ name: 'Certification name', year: 2025 }] },
+  ],
   github: 'https://github.com/Naveen77qwerty',
   linkedin: 'https://www.linkedin.com/in/s-s-naveen-709970330',
   instagram: 'https://www.instagram.com/_.nvn77',
