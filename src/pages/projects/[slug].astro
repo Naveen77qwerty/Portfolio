@@ -43,7 +43,7 @@ const [hero, ...more] = p.shots ?? [];
     {hero && (
       <figure class="mt-16">
         <img src={hero.src} alt={hero.alt} class="w-full border border-line" />
-        {hero.caption && <figcaption class="mt-3 text-sm text-mute">{hero.caption}</figcaption>}
+        {hero.caption && <figcaption class="mt-3 text-sm font-[650] text-mute">{hero.caption}</figcaption>}
       </figure>
     )}
 
@@ -93,7 +93,7 @@ const [hero, ...more] = p.shots ?? [];
         {more.map((s) => (
           <figure>
             <img src={s.src} alt={s.alt} class="w-full border border-line" loading="lazy" />
-            <figcaption class="mt-3 text-sm text-mute">{s.caption}</figcaption>
+            <figcaption class="mt-3 text-sm font-[650] text-mute">{s.caption}</figcaption>
           </figure>
         ))}
       </section>

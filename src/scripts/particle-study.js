@@ -404,7 +404,7 @@ const v3 = new THREE.Vector3();
 const f2 = n => (n < 0 ? '−' : '+') + Math.abs(n).toFixed(2);
 function overlay() {
   const w = SW, h = SH, ink = S.white ? 'rgba(18,18,20,' : 'rgba(233,232,228,';
-  hx.clearRect(0, 0, w, h); hx.font = `600 10px ${getComputedStyle(root).getPropertyValue('--font-sans').trim() || 'sans-serif'}`; hx.textBaseline = 'middle';
+  hx.clearRect(0, 0, w, h); hx.font = `800 11px ${getComputedStyle(root).getPropertyValue('--font-sans').trim() || 'sans-serif'}`; hx.textBaseline = 'middle';
   if ('letterSpacing' in hx) hx.letterSpacing = '1.5px';
   const F = FRAME;
   if (S.marks) {

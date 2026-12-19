@@ -254,7 +254,7 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
     }
     // Month names along the top, Mon / Wed / Fri down the side.
     ctx.fillStyle = `rgba(${mute},1)`;
-    ctx.font = `600 10px ${getComputedStyle(document.documentElement).getPropertyValue('--font-sans').trim() || 'system-ui, sans-serif'}`;
+    ctx.font = `800 11px ${getComputedStyle(document.documentElement).getPropertyValue('--font-sans').trim() || 'system-ui, sans-serif'}`;
     (ctx as any).letterSpacing = '1px';
     ctx.textBaseline = 'alphabetic';
     for (const m of months) {

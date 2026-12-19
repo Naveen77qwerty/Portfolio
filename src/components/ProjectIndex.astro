@@ -24,7 +24,7 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
           <span class:list={['title block text-4xl font-medium leading-none tracking-tight', twoColumns ? 'md:text-4xl lg:text-5xl xl:text-6xl' : 'sm:text-7xl']}>{p.title}</span>
           <span class="label mt-4 block text-mute">{p.tags}</span>
           <span class="detail block">
-            <span class="mt-3 block max-w-xl text-sm leading-relaxed text-mute">{p.summary}</span>
+            <span class="mt-3 block max-w-xl text-[15px] font-[600] leading-relaxed text-mute">{p.summary}</span>
             <span class="cta label mt-4 text-ink">{p.placeholder ? 'Coming soon' : 'View project →'}</span>
           </span>
         </span>
@@ -35,17 +35,18 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
   })}
 </ul>
 
+<!-- Follows the cursor over the list: a picture of the project with its tags and name under it. The picture area is
+     left empty for a project with no `image` in src/data/projects.js; set one there to fill it. -->
 <div class="preview" data-preview aria-hidden="true">
   {items.map((p) => (
     <div class="pane" data-pane>
-      {p.image ? (
-        <img src={p.image} alt="" class="h-full w-full object-cover" loading="lazy" />
-      ) : (
-        <div class="flex h-full flex-col justify-between p-4">
-          <span class="label text-mute">{p.tags}</span>
-          <span class="text-2xl font-medium leading-tight">{p.title}</span>
-        </div>
-      )}
+      <span class="shot">
+        {p.image && <img src={p.image} alt="" class="h-full w-full object-cover" loading="lazy" />}
+      </span>
+      <span class="meta">
+        <span class="label block text-mute">{p.tags}</span>
+        <span class="name mt-2 block font-medium leading-tight">{p.title}</span>
+      </span>
     </div>
   ))}
 </div>
@@ -85,7 +86,6 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
   left: 0;
   z-index: 20;
   width: 20rem;
-  aspect-ratio: 4 / 3;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-img);
   background: var(--color-bg);
@@ -96,9 +96,40 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
   display: none;
 }
 @media (hover: hover) and (pointer: fine) {
-  .preview { display: block; }
+  .preview { display: grid; }
 }
-.pane { position: absolute; inset: 0; opacity: 0; transition: opacity 0.25s; }
+.pane {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+/* The picture, or an empty panel waiting for one. */
+.shot {
+  display: block;
+  aspect-ratio: 4 / 3;
+  background: color-mix(in srgb, var(--color-line) 45%, transparent);
+  border-bottom: 1px solid var(--color-line);
+  overflow: hidden;
+}
+.shot :global(img) {
+  display: block;
+  border-radius: 0;
+}
+.meta {
+  display: block;
+  padding: 0.85rem 1rem 1rem;
+}
+/* One line each, so every card is the same height whatever the tags say. */
+.meta > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.name {
+  font-size: 1.25rem;
+}
 </style>
 
 <script>

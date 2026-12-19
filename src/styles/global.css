@@ -18,8 +18,8 @@
 
 /* Small tracked capitals: the study's voice for every label and control. */
 @utility label {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 800;
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
 }
@@ -29,9 +29,11 @@
     background: var(--color-bg);
     color: var(--color-ink);
     font-family: var(--font-sans);
-    font-weight: 450; /* Urbanist's strokes are thin: a touch heavier body text stays crisp at small sizes */
-    -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
+    /* Urbanist is a light geometric face: at small sizes its stems fall between pixels and the text turns
+       mushy. A heavier body weight puts the stems back on the pixel grid. `-webkit-font-smoothing: antialiased`
+       is deliberately NOT set: it forces grey antialiasing and throws away the subpixel (LCD) rendering that
+       keeps small text sharp on an ordinary display. */
+    font-weight: 550;
   }
 
   :focus-visible {

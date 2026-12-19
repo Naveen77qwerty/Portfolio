@@ -16,7 +16,7 @@ const show = () => {
   note.style.cssText =
     'position:fixed;left:50%;bottom:72px;z-index:40;transform:translate(-50%,8px);opacity:0;pointer-events:none;' +
     'padding:12px 18px;border:1px solid var(--color-line);background:var(--color-bg);color:var(--color-ink);' +
-    'font:600 12px/1 var(--font-sans);letter-spacing:.18em;text-transform:uppercase;' +
+    'font:800 13px/1 var(--font-sans);letter-spacing:.18em;text-transform:uppercase;' +
     'transition:opacity .35s,transform .35s';
   document.body.appendChild(note);
   requestAnimationFrame(() => {
