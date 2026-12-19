@@ -1,0 +1,42 @@
+---
+import Base from '../../layouts/Base.astro';
+
+const stack = ['Astro', 'React islands', 'Tailwind CSS 4', 'GSAP', 'Manrope'];
+---
+
+<Base title="This portfolio · Portfolio" description="Static Astro site with one hand-designed page per project.">
+  <main class="px-7 pb-6 pt-5">
+    <a href="/#projects" data-back class="label block w-fit leading-[22.5px] text-mute hover:text-ink">← Back</a>
+
+    <h1 class="project-title mt-16">This portfolio</h1>
+    <p class="mt-6 max-w-2xl text-lg leading-relaxed text-mute">
+      A static site where every project gets its own page and its own design. The shell is shared; the
+      pages are not.
+    </p>
+    <p class="label mt-8">
+      <a href="https://github.com/Naveen77qwerty/Portfolio" class="border-b border-line pb-1 hover:border-ink">Source ↗</a>
+    </p>
+
+    <section class="mt-20 max-w-2xl">
+      <p class="label text-mute">Decisions</p>
+      <ul class="mt-6 space-y-4 leading-relaxed">
+        <li>Astro ships plain HTML. React is only used where something is interactive.</li>
+        <li>The look is borrowed from Particle Study: black paper, bone-white ink, hairline rules, tracked capitals.</li>
+        <li>Output stays plain static files, so it can move between Vercel and GitHub Pages.</li>
+      </ul>
+    </section>
+
+    <ul class="label mt-12 flex flex-wrap gap-x-6 gap-y-2 text-mute">
+      {stack.map((s) => <li>{s}</li>)}
+    </ul>
+  </main>
+</Base>
+
+<style>
+  .project-title {
+    font-size: clamp(2.5rem, 8vw, 6rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+</style>

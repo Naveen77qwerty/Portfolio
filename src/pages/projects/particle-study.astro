@@ -1,0 +1,84 @@
+---
+// Sample project page, filled from the Particle-Study README. Use it as the
+// model for real ones: own layout, own styles, shared Base shell.
+import Base from '../../layouts/Base.astro';
+
+const live = 'https://naveen77qwerty.github.io/Particle-Study/';
+const repo = 'https://github.com/Naveen77qwerty/Particle-Study';
+const facts = [
+  ['Grains', '524,288'],
+  ['Runs on', 'WebGL 2, float textures'],
+  ['Built with', 'three.js, GLSL, one HTML file'],
+  ['Licence', 'GPL v3'],
+];
+const shots = [
+  { src: '/projects/particle-study/travel.webp', alt: 'The cloud mid-flight between two pictures, grains swirling through the air', caption: 'Changing picture is a journey: grains hang in a curl-noise flow field, then arrive as a wave.' },
+  { src: '/projects/particle-study/scan.webp', alt: 'A thin slice of light passing through the cloud, lighting a crater rim as a glowing contour', caption: 'SCAN sweeps a plane through the depth and lights only the grains it touches.' },
+];
+---
+
+<Base
+  title="Particle Study · Portfolio"
+  description="524,288 grains of sand that agree to look like a picture. A WebGL 2 particle piece in a single HTML file."
+>
+  <main class="px-7 pb-6 pt-5">
+    <a href="/#projects" data-back class="label block w-fit leading-[22.5px] text-mute hover:text-ink">← Back</a>
+
+    <h1 class="project-title mt-16">Particle Study</h1>
+    <p class="mt-6 max-w-2xl text-lg leading-relaxed text-mute">
+      524,288 grains of sand that agree to look like a picture. Drop in your own images and they are taken
+      apart into half a million points, given a depth guessed from their own brightness, and blown around
+      on the GPU.
+    </p>
+    <p class="label mt-8 flex gap-6">
+      <a href={live} class="border-b border-line pb-1 hover:border-ink">Open the piece ↗</a>
+      <a href={repo} class="border-b border-line pb-1 text-mute hover:border-ink hover:text-ink">Source ↗</a>
+    </p>
+
+    <img
+      src="/projects/particle-study/hero.webp"
+      alt="A lit point cloud of a cratered surface, turned slightly so the depth shows, with tracker boxes reading out live coordinates"
+      class="mt-16 w-full border border-line"
+    />
+
+    <dl class="mt-12 grid gap-px border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
+      {facts.map(([k, v]) => (
+        <div class="bg-bg p-5">
+          <dt class="label text-mute">{k}</dt>
+          <dd class="mt-2 text-sm">{v}</dd>
+        </div>
+      ))}
+    </dl>
+
+    <section class="mt-20 max-w-2xl">
+      <p class="label text-mute">How it works</p>
+      <p class="mt-6 leading-relaxed">
+        Each pixel's brightness becomes a weight: bright areas get crowded with grains, dark ones stay empty.
+        There is no depth model. A soft dome is raised under each bright region and the fine tone is laid on
+        top, enough to make the cloud hold its shape when you turn it.
+      </p>
+      <p class="mt-4 leading-relaxed">
+        Position and velocity live in two floating-point textures and are stepped entirely in a fragment
+        shader, so every grain is integrated each frame without touching the CPU.
+      </p>
+    </section>
+
+    <section class="mt-20 grid gap-12 lg:grid-cols-2">
+      {shots.map((s) => (
+        <figure>
+          <img src={s.src} alt={s.alt} class="w-full border border-line" loading="lazy" />
+          <figcaption class="mt-3 text-sm text-mute">{s.caption}</figcaption>
+        </figure>
+      ))}
+    </section>
+  </main>
+</Base>
+
+<style>
+  .project-title {
+    font-size: clamp(2.5rem, 8vw, 6rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+</style>
