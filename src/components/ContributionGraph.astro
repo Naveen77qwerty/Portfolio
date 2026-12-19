@@ -1,0 +1,21 @@
+---
+// GitHub contributions drawn as sand: one grain pile per day, brighter and denser for busier days.
+// The grains gather into the grid when it scrolls into view and scatter away from the pointer, the
+// same idea as the Particle Study. All of it is src/scripts/contributions.ts; this is the markup.
+import { getContributions, user, api } from '../data/contributions.js';
+import { profile } from '../data/profile.js';
+
+const days = await getContributions();
+// "<" is escaped so the JSON can never close its own <script> tag.
+const json = JSON.stringify(days).replace(/</g, '\\u003c');
+---
+
+<div class="w-full sm:max-w-[34rem]" data-contrib data-url={`${api}${user}?y=last`}>
+  <canvas class="block sm:ml-auto" role="img" aria-label="GitHub contributions in the last year"></canvas>
+  <a href={profile.github} class="label mt-3 block tabular-nums text-mute hover:text-ink sm:text-right" data-live>GitHub contributions</a>
+  <script type="application/json" data-contrib-data set:html={json} />
+</div>
+
+<script>
+  import '../scripts/contributions.ts';
+</script>
