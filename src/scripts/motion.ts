@@ -38,7 +38,7 @@ function split(el: HTMLElement) {
 function prepare() {
   if (groups.length) return;
   const leaves = [...document.querySelectorAll<HTMLElement>(`header ${SELECTOR}, main ${SELECTOR}`)].filter(
-    (el) => el.children.length === 0 && el.textContent?.trim() && !el.closest('[data-preview], [data-more], [data-live]'),
+    (el) => el.children.length === 0 && el.textContent?.trim() && !el.closest('[data-preview], [data-more], [data-live], [data-years]'),
   );
   groups = leaves.map((el) => ({ el, words: split(el) }));
   words = groups.flatMap((g) => g.words);
