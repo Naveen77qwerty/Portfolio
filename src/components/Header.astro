@@ -6,15 +6,16 @@
 // for the Settings page itself).
 interface Props {
   back?: string; // where "← Back" goes; when set, nothing else is shown
+  projectBack?: boolean; // the page is a project's: Back returns to the list it was opened from (see back.ts)
   settings?: boolean; // with `back`: show the Settings link at the top right (default true)
 }
-const { back, settings = true } = Astro.props;
+const { back, settings = true, projectBack = false } = Astro.props;
 import { profile } from '../data/profile.js';
 ---
 
 <header class:list={['fixed inset-x-0 top-0 z-10 flex gap-3 bg-bg/80 px-7 py-4 backdrop-blur sm:flex-row sm:items-start sm:justify-between sm:py-5', back ? 'items-start justify-between' : 'flex-col']}>
   {back ? (<>
-    <a href={back} data-back class="label block w-fit leading-[22.5px] text-mute hover:text-ink">← Back</a>
+    <a href={back} data-back={projectBack ? undefined : ''} data-project-back={projectBack ? '' : undefined} class="label block w-fit leading-[22.5px] text-mute hover:text-ink">← Back</a>
     <div class="flex gap-5 leading-[22.5px]">
       <slot />
       {settings && <a href="/settings/" class="label block text-mute hover:text-ink">Settings</a>}
@@ -22,7 +23,7 @@ import { profile } from '../data/profile.js';
   </>
   ) : (<>
   <a href="/" class="block">
-    <b class="block text-[15px] font-medium uppercase tracking-title">{profile.name}</b>
+    <b class="block text-[15px] font-semibold uppercase tracking-title">{profile.name}</b>
     <span class="label mt-1.5 block text-mute">{profile.role}</span>
   </a>
   <nav class="label flex w-full justify-between gap-5 leading-[22.5px] text-mute sm:w-auto sm:justify-start">

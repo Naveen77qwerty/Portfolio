@@ -1,9 +1,16 @@
-// One entry per project, from the GitHub repos (public and private). Order does not matter: the list is sorted by
-// `date` (the repo's creation date), oldest first, and each project's year comes from it.
-//   `slug`         must match a page in src/pages/projects/ when the project has no `href`.
-//   `href`         the project's repo: the row links there (new tab) instead of to a project page.
-//   `private`      a private repo: shown, but not linked (visitors could not open it).
-//   `placeholder`  an empty slot: shown, not linked. Replace it with a real project when you have one.
+// One entry per project, from the GitHub repos (public and private). The order in the lists is set at the bottom of
+// this file: the `featured` projects first, in the order given, then the rest by `date` (the repo's creation date),
+// oldest first. Each project's year comes from its date.
+//   `slug`         the project's page is /projects/<slug>/. Every project gets one, made from this data by
+//                  src/pages/projects/[slug].astro, unless a hand-made page with the same name exists there
+//                  (particle-study.astro does).
+//   `repo`         the project's GitHub repo, linked from its page.
+//   `private`      a private repo: its page says so and has no repo link (visitors could not open it).
+//   `about`        optional paragraphs for the project's page.   `highlights`  optional short list for it.
+//   `stats`        optional big numbers for the page: [[value, label], ...].
+//   `shots`        optional pictures for the page (the first is the large one at the top): { src, alt, caption }.
+//   `live`         optional link to a running version, shown next to the repo link.
+//   `placeholder`  an empty slot: shown in the list, not linked. Replace it with a real project when you have one.
 //   `keywords`     extra words the search on /projects/ matches (besides title, tags, summary, year).
 //   `image`        optional: with one, the home page's hover preview shows it.
 // (example.astro is the blank project-page template and is deliberately not listed.)
@@ -11,49 +18,52 @@ const github = (repo) => `https://github.com/Naveen77qwerty/${repo}`;
 
 const all = [
   {
-    slug: 'student-management',
-    date: '2022-12-18',
-    href: github('Student-Management'),
-    title: 'Student Management',
-    summary: 'A school management tool built with a classmate in class 12.',
-    tags: 'Python · School tool',
-    keywords: 'python school students management first project',
-  },
-  {
     slug: 'foliage-farm',
     date: '2025-04-03',
-    href: github('Foliage-Farm'),
+    repo: github('Foliage-Farm'),
     title: 'Foliage Farm',
     summary: 'A cross-platform Electron desktop app with MongoDB, user authentication, secure storage and offline use.',
     tags: 'Electron · MongoDB · JavaScript',
     keywords: 'electron desktop app nodejs javascript database auth',
+    stats: [["3", "desktop platforms: Windows, macOS and Linux"], ["100%", "of the web version's features, offline"]],
+    about: ["The desktop version of the Foliage Farm web application, built with Electron.", "It connects to MongoDB, has a complete user authentication system and keeps sensitive data in secure storage, and every feature of the web version also works offline."],
+    highlights: ["Cross-platform: Windows, macOS and Linux", "MongoDB integration", "User authentication and secure data storage", "Works offline"],
   },
   {
     slug: 'authentication-storage',
     date: '2025-05-23',
-    href: github('Authentication-Storage'),
+    repo: github('Authentication-Storage'),
     title: 'Authentication Storage',
     summary: 'A secure command-line password manager: hashed and encrypted storage, password generation and a master password lock, all offline.',
     tags: 'Python · bcrypt · Fernet',
     keywords: 'python password manager security encryption cli hashing',
+    stats: [["bcrypt", "hashes the main password"], ["Fernet", "encrypts every stored password (AES)"]],
+    about: ["A command-line password manager written in Python. A main password, hashed with bcrypt, guards everything; each stored password is encrypted with Fernet (AES) and kept in a local JSON file."],
+    highlights: ["Add, update, show and delete accounts", "Password strength validation before anything is stored", "Random strong password generator", "A reset-all-data option if the main password is forgotten", "A simple CLI menu"],
   },
   {
     slug: 'store-management-system',
     date: '2025-09-01',
-    href: github('Store_management_System'),
+    repo: github('Store_management_System'),
     title: 'Store Management System',
     summary: 'A console-driven Java app for inventory, sales and customer records, built to explore object-oriented design.',
     tags: 'Java · OOP',
     keywords: 'java oop inventory sales console',
+    about: ["A simple Java store management system for products, customers, staff and orders, built to practise object-oriented design: inheritance, polymorphism, interfaces and encapsulation."],
+    highlights: ["Customer and Staff classes that extend a shared Person base", "Orders built from OrderItem objects", "Billing and EntityValidation interfaces for discounts and rules", "Runs in the terminal with javac and java"],
   },
   {
     slug: 'flowtype',
     date: '2025-09-01',
-    href: github('FlowType'),
+    repo: github('FlowType'),
     title: 'FlowType_',
     summary: 'A desktop typing tutor with 28 guided lessons, free practice and drills built from your own mistakes. Runs offline on Linux, Windows and macOS.',
     tags: 'C++20 · Qt 6',
     keywords: 'cpp c++ qt desktop app typing keyboard tutor education offline',
+    stats: [["28", "guided lessons"], ["36", "keyboard layouts"], ["0", "network connections, ever"], ["3", "platforms: Linux, Windows, macOS"]],
+    shots: [{"src": "/projects/flowtype/home.webp", "alt": "The FlowType_ home screen: two cards, Practice and Lessons, in a monochrome scheme", "caption": "The home screen: practice with live feedback, or follow the guided course."}, {"src": "/projects/flowtype/practice.webp", "alt": "Practice mode, with the on-screen keyboard", "caption": "Practice, with the on-screen keyboard."}, {"src": "/projects/flowtype/lesson.webp", "alt": "A lesson, with hand and finger guidance", "caption": "A lesson, with hand and finger guidance."}],
+    about: ["A desktop typing tutor that takes you from the first key to full sentences. It is written in C++20 with Qt 6 Widgets, runs offline on Linux, Windows and macOS, and makes no network connections at all."],
+    highlights: ["A guided course of 28 lessons", "Free practice with character-by-character feedback and live speed, accuracy and error counts", "Drills built from your own mistakes, using plain arithmetic on your own results", "An on-screen keyboard and hands for 36 keyboard layouts", "Full keyboard navigation, scalable text and a monochrome scheme by default"],
   },
   {
     slug: 'terminal-games',
@@ -74,40 +84,28 @@ const all = [
     keywords: 'algorithms visualizer sandbox interactive',
   },
   {
-    slug: 'chat-app',
-    date: '2025-09-25',
-    href: github('chat-app'),
-    title: 'Chat App',
-    summary: 'A chat application built with Python and CockroachDB, for the Database Management course (23CSE202).',
-    tags: 'Python · CockroachDB',
-    keywords: 'python chat database cockroachdb sql course',
-  },
-  {
     slug: 'limit-order-book',
     date: '2025-09-28',
-    href: github('LimitOrderBook'),
+    repo: github('LimitOrderBook'),
     title: 'Limit Order Book',
     summary: 'A Red-Black Tree limit order book simulation for high-frequency trading, a case study for Data Structures and Algorithms (23CSE203).',
     tags: 'C++ · Red-Black Tree',
     keywords: 'cpp c++ trading finance data structures red black tree hft course',
-  },
-  {
-    slug: 'analog-music',
-    date: '2025-10-10',
-    href: github('analog-music'),
-    title: 'Analog Music',
-    summary: 'Turns an electric signal into music with an Arduino Uno R3, for Procedural Programming Using C (23CSE201).',
-    tags: 'C++ · Arduino Uno',
-    keywords: 'cpp c++ arduino electronics music signal embedded course',
+    stats: [["1,000,000", "random orders in the benchmark"], ["128,721", "trades, identical to std::map's"], ["1.6×", "slower than std::map (215 ms against 136 ms)"]],
+    about: ["A limit order book simulator in C++ that keeps bid and ask price levels in red-black trees and matches orders when the best bid reaches the best ask. It is a case study in applying a balanced binary search tree to order matching, a domain where latency matters.", "A benchmark feeds a million random orders into the hand-written tree and into the same book built on std::map. Both produce the same 128,721 trades; the hand-written tree took a median of 215 ms against 136 ms, about 1.6 times slower than std::map."],
+    highlights: ["Bid and ask levels held in red-black trees", "Orders matched when the best bid meets the best ask", "Benchmarked against std::map on one million orders"],
   },
   {
     slug: 'pacman',
     date: '2025-12-26',
-    href: github('Pacman'),
+    repo: github('Pacman'),
     title: 'Pacman',
     summary: 'A Pacman implementation for Design and Analysis of Algorithms (23CSE211).',
     tags: 'C++ · CMake',
     keywords: 'cpp c++ game pacman algorithms course',
+    stats: [["6", "ghosts, each with its own AI"], ["4", "ghost modes: chase, normal, ambush, scatter"]],
+    about: ["A C++ (Qt 5) Pacman survival game powered by graph theory, AI pathfinding and computational geometry, built for Design and Analysis of Algorithms (23CSE211). You eat every pellet while six ghosts, each driven by a different algorithm, chase you."],
+    highlights: ["Six ghost AIs: A* pathfinding, Manhattan heuristic, all-pairs shortest-path ambush, predictive pursuit, a cooperative pinch and a hybrid random", "A Chain Lightning ability that slows ghosts, using a closest-pair divide and conquer algorithm", "A convex hull (Quickhull) that detects when ghosts encircle you", "Power pellets, frightened ghosts, a wrap-around map and multiple rounds"],
   },
   {
     slug: 'antileach',
@@ -128,49 +126,30 @@ const all = [
     keywords: 'rust systems ownership memory safety learning',
   },
   {
-    slug: 'lms-uml-diagrams',
-    date: '2026-08-08',
-    href: github('lms-uml-diagrams'),
-    title: 'LMS UML Diagrams',
-    summary: 'Complete UML modelling of a Library Management System: nine diagrams covering behaviour, architecture, workflows and object interactions.',
-    tags: 'UML · Python',
-    keywords: 'uml diagrams library management system design modelling python',
-  },
-  {
-    slug: 'aaa-graph-algorithms',
-    date: '2026-08-22',
-    href: github('AAA-graph-algorithms'),
-    title: 'AAA Graph Algorithms',
-    summary: 'Three graph algorithms (weighted, unweighted, non-obvious) on UVa problems, with explanations, correctness proofs, complexity analysis and tests, for Advanced Algorithms & Analysis (23CSE440).',
-    tags: 'C++ · Graph algorithms',
-    keywords: 'cpp c++ graphs algorithms proofs complexity uva course',
-  },
-  {
     slug: 'parallax',
     date: '2026-09-02',
-    href: github('Parallax'),
+    repo: github('Parallax'),
     title: 'Parallax',
     summary: 'An autonomous options-trading agent built for a hackathon: a risk-bounded dispersion strategy, paper trading only.',
     tags: 'Python · Trading · AI agents',
     keywords: 'python finance options volatility agent ai llm hackathon alpaca',
+    stats: [["2", "sleeves: carry and convexity"], ["30 min", "between decision cycles"], ["Paper", "trading only, enforced at every level"]],
+    shots: [{"src": "/projects/parallax/cover.webp", "alt": "The Parallax cover: a dispersion barbell diagram and the pipeline from screen to execution", "caption": "The pipeline: screen, catalyst gate, structure agent, risk engine, execution."}],
+    about: ["An autonomous options agent built for the Alpaca AI Trading Agents Hackathon. It runs a dispersion barbell strategy: selling rich single-name volatility through defined-risk spreads, with an index put position as tail insurance.", "Paper trading only: that is a hard constraint enforced at every level, so no code path can submit a live order."],
+    highlights: ["Two sleeves: carry (put credit spreads and iron condors) and convexity (SPY put debit spreads)", "A fully autonomous pipeline: screen, catalyst gate, structure proposal, risk engine, execution, reconciliation", "Runs every 30 minutes during market hours", "Every decision, passes and rejections alike, written to an append-only SQLite log"],
   },
   {
     slug: 'gyrfalcon-sim',
     date: '2026-10-04',
-    href: github('gyrfalcon-sim'),
+    repo: github('gyrfalcon-sim'),
     title: 'Gyrfalcon Sim',
     summary: 'A Falcon-style reliable transport as a discrete-event simulator, with a dashboard that shows which packet was lost and what the congestion controller did next.',
     tags: 'Python · Networking',
     keywords: 'python simulator network transport congestion control dashboard falcon sigcomm',
-  },
-  {
-    slug: 'dotfiles',
-    date: '2026-12-02',
-    href: github('dotfiles'),
-    title: 'Dotfiles',
-    summary: 'A modular, reproducible CachyOS and Hyprland desktop setup, managed with GNU Stow and an automated installer.',
-    tags: 'Linux · Lua · Shell',
-    keywords: 'linux arch cachyos hyprland config stow shell setup',
+    stats: [["109", "tests"], ["2", "transports replayed side by side"]],
+    shots: [{"src": "/projects/gyrfalcon-sim/dashboard.webp", "alt": "The replay dashboard showing a Go-Back-N run and a Falcon-style run side by side, with a packet ladder, loss recovery grid and event stream for each", "caption": "The replay dashboard: a Go-Back-N run and a Falcon-style run, side by side."}, {"src": "/projects/gyrfalcon-sim/loss.webp", "alt": "Goodput against drop rate for Go-Back-N, selective repeat and a Falcon-style transport", "caption": "Goodput as the drop rate rises. Simulated numbers, not the paper's."}],
+    about: ["A Falcon-style reliable transport built as a discrete-event simulator, with a dashboard that shows the inside of a transfer: which packet was lost, which timer noticed, what it cost, and what the congestion controller decided next.", "It is not the Falcon paper's code and does not reproduce its numbers. It is a teaching implementation of the same shape of design: a mechanism datapath that never chooses a policy, and a separate engine that sends it events and hands back parameters."],
+    highlights: ["Inspired by Google's SIGCOMM 2025 Falcon paper", "A replay dashboard that compares a Go-Back-N run with a Falcon-style run side by side", "109 tests, plus scripted experiments and demo scenarios", "A feature matrix that says where it simplifies the paper, and why"],
   },
   {
     slug: 'git-drop',
@@ -200,6 +179,23 @@ const all = [
     tags: 'Go · CLI · LLM',
     keywords: 'go golang cli clipboard llm ai tool',
   },
+  {
+    slug: "dsa-c-family",
+    date: "2025-10-10",
+    private: true,
+    title: "DSA C Family",
+    summary: "Implementations of fundamental data structures and algorithms in C, written to help beginner and intermediate programmers understand the core ideas.",
+    tags: "C++ · C · DSA",
+    keywords: "dsa c data structures algorithms learning beginner",
+  },
 ];
 
-export const projects = all.sort((a, b) => a.date.localeCompare(b.date)).map((p) => ({ ...p, year: +p.date.slice(0, 4) }));
+// The order of the lists: these first (the home page shows the first six of them), then everything else by date.
+const featured = ['antileach', 'pacman', 'git-drop', 'flowtype', 'cliplm', 'particle-study', 'algorithm-visualizer', 'terminal-games', 'parallax', 'rust-360', 'dsa-c-family', 'gyrfalcon-sim', 'limit-order-book'];
+
+const rest = all.filter((p) => !featured.includes(p.slug)).sort((a, b) => a.date.localeCompare(b.date));
+export const projects = [...featured.map((slug) => all.find((p) => p.slug === slug)), ...rest].map((p) => ({ ...p, year: +p.date.slice(0, 4) }));
+
+// The home page shows the first six. Previous / Next on a project page follow this list if you came from the home
+// page, and `projects` if you came from the all-projects page.
+export const homeProjects = projects.slice(0, 6);

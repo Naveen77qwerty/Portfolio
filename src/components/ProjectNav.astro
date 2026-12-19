@@ -1,0 +1,61 @@
+---
+// Previous / Next at the foot of a project page. It follows the list you came from: open a project from the home
+// page and Previous and Next walk the home page's six; open it from the all-projects page (or arrive any other
+// way) and they walk all of them. Both are in the page; the script shows the one that matches where you came from
+// (src/components/ProjectIndex.astro leaves a note of it when you open a project).
+import { projects, homeProjects } from '../data/projects.js';
+
+interface Props {
+  slug: string;
+}
+const { slug } = Astro.props;
+
+const flows = [
+  { name: 'all', list: projects },
+  { name: 'home', list: homeProjects },
+]
+  .map((f) => ({ ...f, i: f.list.findIndex((p) => p.slug === slug) }))
+  .filter((f) => f.i >= 0)
+  .map((f) => ({ name: f.name, prev: f.list[f.i - 1], next: f.list[f.i + 1] }));
+---
+
+<nav class="mt-20 border-t border-line pt-6" aria-label="Other projects">
+  {flows.map((f) => (
+    <div class="grid grid-cols-2 gap-6" data-flow={f.name} hidden={f.name !== 'all'}>
+      {f.prev ? (
+        <a href={`/projects/${f.prev.slug}/`} class="block">
+          <span class="label block text-mute">← Previous</span>
+          <span class="mt-2 block text-lg">{f.prev.title}</span>
+        </a>
+      ) : <span />}
+      {f.next ? (
+        <a href={`/projects/${f.next.slug}/`} class="block text-right">
+          <span class="label block text-mute">Next →</span>
+          <span class="mt-2 block text-lg">{f.next.title}</span>
+        </a>
+      ) : <span />}
+    </div>
+  ))}
+</nav>
+
+<script>
+  // Show the flow of the list the project was opened from, if this project is in it.
+  let from: string | null = null;
+  try {
+    from = sessionStorage.getItem('portfolio-flow');
+  } catch {}
+  const wanted = document.querySelector<HTMLElement>(`[data-flow="${from}"]`);
+  if (wanted) {
+    document.querySelectorAll<HTMLElement>('[data-flow]').forEach((f) => (f.hidden = f !== wanted));
+  }
+
+  // Going to the previous / next project is one more hop between the list and the page you end up on; the page's
+  // Back (src/scripts/back.ts) steps back over all of them.
+  document.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Other projects"] a').forEach((a) =>
+    a.addEventListener('click', () => {
+      try {
+        sessionStorage.setItem('portfolio-hops-next', String((history.state?.hops ?? 0) + 1));
+      } catch {}
+    }),
+  );
+</script>

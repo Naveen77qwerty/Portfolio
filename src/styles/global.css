@@ -1,25 +1,25 @@
 @import "tailwindcss";
-@import "@fontsource-variable/manrope";
+@import "@fontsource-variable/urbanist";
 
 /* Design language carried over from Particle Study:
    black paper, bone-white ink, one muted grey, hairline rules;
-   Manrope, tiny tracked capitals for labels. */
+   Urbanist, tiny tracked capitals for labels. */
 @theme {
   --color-bg: #050506;
   --color-ink: #e9e8e4;
-  --color-mute: #7b7a76;
+  --color-mute: #8f8e89;
   --color-line: #2a2a2e;
 
-  --font-sans: "Manrope Variable", system-ui, sans-serif;
+  --font-sans: "Urbanist Variable", system-ui, sans-serif;
 
-  --tracking-label: 0.18em;
+  --tracking-label: 0.16em;
   --tracking-title: 0.42em;
 }
 
 /* Small tracked capitals: the study's voice for every label and control. */
 @utility label {
-  font-size: 11px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 600;
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
 }
@@ -29,7 +29,9 @@
     background: var(--color-bg);
     color: var(--color-ink);
     font-family: var(--font-sans);
+    font-weight: 450; /* Urbanist's strokes are thin: a touch heavier body text stays crisp at small sizes */
     -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
 
   :focus-visible {
@@ -53,7 +55,6 @@ html.anim:not(.ready) body {
 }
 .wi {
   display: inline-block;
-  will-change: transform;
 }
 
 /* Custom range slider: a hairline with a filled part and a small square handle.
@@ -181,4 +182,12 @@ html.cur-down .cur-ring i {
 }
 html.cur-hot.cur-down .cur-ring i {
   transform: scale(1.35);
+}
+
+/* Pictures have rounded corners (project pages, the Particle Study page, the hover card). */
+:root {
+  --radius-img: 12px;
+}
+img {
+  border-radius: var(--radius-img);
 }

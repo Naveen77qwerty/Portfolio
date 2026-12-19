@@ -58,6 +58,9 @@ function reveal(batch: IntersectionObserverEntry[]) {
       ease: 'expo.out',
       stagger: 0.045 / speed,
       delay: (0.08 * i) / speed,
+      // Once a word is in place it carries no transform at all. A transformed word is drawn on its own layer, and
+      // text on a layer is rendered softer (blurry, as if pixelated), so a settled page is plain text.
+      onComplete: () => gsap.set(group.words, { clearProps: 'transform' }),
     });
   });
 }

@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@astrojs/react": "^7.1.10",
-    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource-variable/urbanist": "^5.3.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

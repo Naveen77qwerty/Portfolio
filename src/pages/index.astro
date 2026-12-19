@@ -1,12 +1,12 @@
 ---
 import Base from '../layouts/Base.astro';
-import { projects } from '../data/projects.js';
+import { projects, homeProjects } from '../data/projects.js';
 import { profile } from '../data/profile.js';
 import Header from '../components/Header.astro';
 import ProjectIndex from '../components/ProjectIndex.astro';
 
-// The home page shows the six most recent projects; /projects/ has all of them, oldest first.
-const shown = projects.slice(-6);
+// The home page shows the first six projects; /projects/ has all of them.
+const shown = homeProjects;
 
 // Contact links, each with a small icon (drawn in the text colour). Missing ones are skipped.
 const contacts = [
@@ -115,7 +115,7 @@ const contacts = [
         <a href="/projects/" class="inline-flex items-baseline gap-3 hover:text-ink">Projects<span class="text-xl sm:text-3xl" aria-hidden="true">→</span></a>
       </h2>
 
-      <ProjectIndex items={shown} twoColumns />
+      <ProjectIndex items={shown} twoColumns flow="home" />
 
       {projects.length > shown.length && (
         <a href="/projects/" class="label mt-8 inline-block border-b border-line pb-1 text-mute hover:border-ink hover:text-ink">
@@ -203,28 +203,48 @@ const contacts = [
   addEventListener('resize', update);
   update();
 
-  // "Technologies" and "Certifications" each fan their block in (and back out): rows one by one, their items after them.
-  document.querySelectorAll<HTMLButtonElement>('[data-more-btn]').forEach((btn) => {
+  // "Technologies" and "Certifications" fan their block in (and back out): rows one by one, their items after them. Only
+  // one is open at a time: opening the other first folds the open one away, then fans the new one in.
+  const panels = [...document.querySelectorAll<HTMLButtonElement>('[data-more-btn]')].map((btn) => {
     const rows = [...document.getElementById(btn.getAttribute('aria-controls')!)!.querySelectorAll<HTMLElement>('[data-more]')];
-    btn.addEventListener('click', () => {
-      const open = btn.getAttribute('aria-expanded') !== 'true';
-      btn.setAttribute('aria-expanded', String(open));
-      const { motion, speed } = (window as any).__settings as { motion: boolean; speed: number };
-      const k = motion ? 1 / speed : 0;
-      const items = rows.flatMap((r) => [...r.querySelectorAll('li, p')]);
-      gsap.killTweensOf([...rows, ...items]);
-      if (open) {
-        rows.forEach((r) => (r.hidden = false));
-        gsap.fromTo(rows, { opacity: 0 }, { opacity: 1, duration: 0.4 * k, stagger: 0.1 * k, ease: 'power2.out' });
-        gsap.fromTo(items, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.6 * k, stagger: 0.03 * k, delay: 0.1 * k, ease: 'power3.out' });
-      } else {
-        gsap.to(rows, {
-          opacity: 0,
-          duration: 0.25 * k,
-          stagger: { each: 0.04 * k, from: 'end' },
-          onComplete: () => rows.forEach((r) => (r.hidden = true)),
-        });
-      }
-    });
+    return { btn, rows, items: rows.flatMap((r) => [...r.querySelectorAll('li, p')]) };
   });
+  const speedK = () => {
+    const { motion, speed } = (window as any).__settings as { motion: boolean; speed: number };
+    return motion ? 1 / speed : 0;
+  };
+  const isOpen = (p: (typeof panels)[number]) => p.btn.getAttribute('aria-expanded') === 'true';
+
+  const show = (p: (typeof panels)[number]) => {
+    if (!isOpen(p)) return; // closed again while it was waiting for the other one to fold away
+    const k = speedK();
+    gsap.killTweensOf([...p.rows, ...p.items]);
+    p.rows.forEach((r) => (r.hidden = false));
+    gsap.fromTo(p.rows, { opacity: 0 }, { opacity: 1, duration: 0.4 * k, stagger: 0.1 * k, ease: 'power2.out' });
+    gsap.fromTo(p.items, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.6 * k, stagger: 0.03 * k, delay: 0.1 * k, ease: 'power3.out' });
+  };
+  const hide = (p: (typeof panels)[number], done?: () => void) => {
+    p.btn.setAttribute('aria-expanded', 'false');
+    const k = speedK();
+    gsap.killTweensOf([...p.rows, ...p.items]);
+    gsap.to(p.rows, {
+      opacity: 0,
+      duration: 0.25 * k,
+      stagger: { each: 0.04 * k, from: 'end' },
+      onComplete: () => {
+        p.rows.forEach((r) => (r.hidden = true));
+        done?.();
+      },
+    });
+  };
+
+  panels.forEach((p) =>
+    p.btn.addEventListener('click', () => {
+      if (isOpen(p)) return hide(p);
+      p.btn.setAttribute('aria-expanded', 'true'); // the chevron turns at once
+      const other = panels.find((o) => o !== p && isOpen(o));
+      if (other) hide(other, () => show(p));
+      else show(p);
+    }),
+  );
 </script>

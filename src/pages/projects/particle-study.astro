@@ -2,6 +2,7 @@
 // Sample project page, filled from the Particle-Study README. Use it as the
 // model for real ones: own layout, own styles, shared Base shell.
 import Base from '../../layouts/Base.astro';
+import ProjectNav from '../../components/ProjectNav.astro';
 
 const live = 'https://naveen77qwerty.github.io/Particle-Study/';
 const repo = 'https://github.com/Naveen77qwerty/Particle-Study';
@@ -22,7 +23,7 @@ const shots = [
   description="524,288 grains of sand that agree to look like a picture. A WebGL 2 particle piece in a single HTML file."
 >
   <main class="px-7 pb-6 pt-5">
-    <a href="/#projects" data-back class="label block w-fit leading-[22.5px] text-mute hover:text-ink">← Back</a>
+    <a href="/#projects" data-project-back class="label block w-fit leading-[22.5px] text-mute hover:text-ink">← Back</a>
 
     <h1 class="project-title mt-16">Particle Study</h1>
     <p class="mt-6 max-w-2xl text-lg leading-relaxed text-mute">
@@ -71,6 +72,8 @@ const shots = [
         </figure>
       ))}
     </section>
+
+    <ProjectNav slug="particle-study" />
   </main>
 </Base>
 

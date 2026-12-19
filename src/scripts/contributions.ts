@@ -14,9 +14,10 @@
 // The squares and names are drawn on the graph's own canvas; the grains and effects live on a second, screen-sized
 // canvas laid over the page, so they can come from, and be thrown, anywhere. Without motion everything is drawn,
 // still, on the first canvas.
-// Data arrives twice: a build-time snapshot in the page, then a fresh copy from the network. The grains wait (up to
-// 1.5 s) for the fresh copy before they fly in, so the animation plays once, with the latest numbers. A copy that
-// arrives later than that is swapped in without replaying it.
+// Data arrives twice: a build-time snapshot in the page, then a fresh copy from the network, asked for again on every
+// page load (never from the browser's cache). The grains wait for the fresh copy (up to 8 s; at once if the request
+// fails) before they fly in, so the animation plays exactly once, with the latest numbers. A copy that arrives later
+// than that is swapped in without replaying it.
 
 type Day = [date: string, count: number, level: number];
 type Sand = {
@@ -88,9 +89,10 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
   let x = new Float32Array(0), y = new Float32Array(0), vx = new Float32Array(0), vy = new Float32Array(0);
   let hx = new Float32Array(0), hy = new Float32Array(0), ph = new Float32Array(0), delay = new Float32Array(0);
   let wave = new Float32Array(0), rnd = new Float32Array(0), blow = new Float32Array(0);
+  let day = new Int32Array(0); // which day's square each grain belongs to (column * 7 + row)
   let bucket = [0, 0, 0, 0, 0, 0]; // grains are stored level by level: bucket[l]..bucket[l+1]
   let ink = '233,232,228', mute = '123,122,118';
-  let visible = false, started = false, armed = false, t0 = 0, last = 0, raf = 0, counter = 0;
+  let visible = false, started = false, armed = false, waiting = false, t0 = 0, last = 0, raf = 0, counter = 0;
   let px = -1e4, py = -1e4;
   let summary = '', liveText = '', total = 0, hovering = false;
   let linked: number[] = []; // the grains that Links joins up
@@ -145,10 +147,19 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
     }
   };
 
+  // The grains Links joins up: one grain from each of several different days, and only days that have contributions
+  // (the grains are stored by level, so everything from bucket[1] on). Two grains of the same day are never both
+  // picked, so a link always runs from one day to another.
   const pickLinked = () => {
-    const want = settings.sand.nTrack;
-    const lo = bucket[5] - bucket[2] >= want ? bucket[2] : 0; // prefer busy days, if there are enough of them
-    linked = n ? Array.from({ length: want }, () => lo + Math.floor(Math.random() * (n - lo))) : [];
+    const want = settings.sand.nTrack, lo = bucket[1], used = new Set<number>();
+    linked = [];
+    if (n <= lo) return;
+    for (let tries = 0; linked.length < want && tries < want * 40; tries++) {
+      const i = lo + Math.floor(Math.random() * (n - lo));
+      if (used.has(day[i])) continue;
+      used.add(day[i]);
+      linked.push(i);
+    }
   };
 
   // Squares: weeks run left to right (Sunday first), days top to bottom.
@@ -194,7 +205,7 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
     n = shown.reduce((s, c) => s + GRAINS[c.d[2]], 0);
     x = new Float32Array(n); y = new Float32Array(n); vx = new Float32Array(n); vy = new Float32Array(n);
     hx = new Float32Array(n); hy = new Float32Array(n); ph = new Float32Array(n); delay = new Float32Array(n);
-    wave = new Float32Array(n); rnd = new Float32Array(n); blow = new Float32Array(n);
+    wave = new Float32Array(n); rnd = new Float32Array(n); blow = new Float32Array(n); day = new Int32Array(n);
     bucket = [0, 0, 0, 0, 0, 0];
     let k = 0;
     for (let l = 0; l < 5; l++) {
@@ -206,6 +217,7 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
           hx[k] = ox + Math.random() * (cell - gs);
           hy[k] = oy + Math.random() * (cell - gs);
           ph[k] = Math.random() * 6.283;
+          day[k] = c.col * 7 + c.row;
           wave[k] = (c.col - col0) * 0.012; // a soft wave from left to right
           rnd[k] = Math.random();
           x[k] = hx[k];
@@ -242,7 +254,7 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
     }
     // Month names along the top, Mon / Wed / Fri down the side.
     ctx.fillStyle = `rgba(${mute},1)`;
-    ctx.font = '500 9px "Manrope Variable", system-ui, sans-serif';
+    ctx.font = `600 10px ${getComputedStyle(document.documentElement).getPropertyValue('--font-sans').trim() || 'system-ui, sans-serif'}`;
     (ctx as any).letterSpacing = '1px';
     ctx.textBaseline = 'alphabetic';
     for (const m of months) {
@@ -376,7 +388,8 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
       g.restore();
     }
 
-    // Links: each followed grain is joined to its two nearest neighbours (no brackets or read-outs: that is Track).
+    // Links: each followed grain is joined to its two nearest neighbours, each from another day (no brackets or
+    // read-outs: that is Track).
     if (A.links && linked.length) {
       g.strokeStyle = `rgba(${sand},0.45)`;
       g.lineWidth = 1;
@@ -458,11 +471,14 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
     const r = canvas.getBoundingClientRect();
     fxc!.clearRect(0, 0, innerWidth, innerHeight);
     paintMotion(fxc!, r.left, r.top, now / 1000, t, false);
-    if (visible) raf = requestAnimationFrame(step);
+    // The grains keep flying even if you scroll past the graph, until they have settled; only then does the loop stop
+    // (and start again when the graph is next on screen).
+    if (visible || t < (P.hang * 0.35 + 3.5) / P.speed) raf = requestAnimationFrame(step);
+    else clearLayer();
   };
 
   const run = () => {
-    if (!raf && visible && armed) {
+    if (!raf && armed && (visible || (performance.now() - t0) / 1000 < (P.hang * 0.35 + 3.5) / P.speed)) {
       last = performance.now();
       raf = requestAnimationFrame(step);
     }
@@ -504,10 +520,13 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
   new IntersectionObserver(
     ([entry]) => {
       visible = entry.isIntersecting;
-      if (!visible) clearLayer();
       if (visible && !started) {
         started = true;
-        Promise.race([freshReady, new Promise((r) => setTimeout(r, 1500))]).then(gather);
+        // If you have scrolled away while the fresh numbers were coming, the grains fly in when you get back.
+        Promise.race([freshReady, new Promise((r) => setTimeout(r, 8000))]).then(() => (visible ? gather() : (waiting = true)));
+      } else if (visible && waiting) {
+        waiting = false;
+        gather();
       } else if (visible && settings.motion) run();
     },
     { threshold: 0.3 },
@@ -543,7 +562,7 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
   });
 
   rgb();
-  document.fonts?.ready.then(() => days.length && paint()); // redraw the names once Manrope is in
+  document.fonts?.ready.then(() => days.length && paint()); // redraw the names once the font is in
   if (days.length) build();
   else root.hidden = true;
   layer();
@@ -552,7 +571,7 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
   // Fresh copy. If it differs from what the page was built with it replaces it: normally before the grains have
   // started (they wait for it, see the observer above), so nothing is replayed; if it is very late, the graph
   // just takes the new numbers in place.
-  const freshReady = fetch(root.dataset.url!)
+  const freshReady = fetch(root.dataset.url!, { cache: 'no-store' })
     .then((r) => r.json())
     .then((data) => {
       const fresh: Day[] = data.contributions.map((d: any) => [d.date, d.count, d.level]);
