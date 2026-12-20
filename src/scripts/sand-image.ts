@@ -142,7 +142,7 @@ async function start(marks: Mark[]) {
   const E = createSandEngine({
     canvas: gl, hud, host: layer, interactive: turnable, orbitOn: document.body, sway: false, snapPaper: true, transparent: true,
     frameOf,
-    height: narrow ? 256 : 512,   // 524,288 grains, the same as the Settings page; half of that on a phone
+    height: narrow ? 256 : 512,   // 524,288 grains; half of that on a phone
     maskOf: () => mask,
     beforeFrame: () => {
       const now = performance.now();
