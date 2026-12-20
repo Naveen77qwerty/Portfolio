@@ -3,6 +3,7 @@
 export const profile = {
   name: 'Naveen',
   role: 'CSE student · Developer',
+  greeting: 'Hey, I am Naveen.',
   tagline: 'I explore software, systems and everything in between.',
   about: [
     'A CSE student who enjoys working with different system languages, experimenting with unconventional ideas and learning new technologies as I build.',
@@ -11,7 +12,7 @@ export const profile = {
   // All of it sits behind the "Technologies" button. Built from the languages and
   // tools used in your public repos; delete or add whatever is wrong or missing.
   skills: [
-    { group: 'Languages', items: ['C++', 'C', 'Java', 'Python', 'JavaScript', 'Lua', 'GLSL', 'HTML', 'CSS'] },
+    { group: 'Languages', items: ['C', 'C++', 'Java', 'Python', 'Go', 'Rust', 'Haskell', 'JavaScript', 'TypeScript', 'Lua', 'SQL', 'Shell', 'GLSL', 'HTML', 'CSS'] },
     { group: 'Frameworks & libraries', items: ['Qt 6', 'Astro', 'React', 'Tailwind CSS', 'GSAP', 'three.js', 'Electron'] },
     { group: 'Graphics', items: ['WebGL 2', 'Canvas 2D'] },
     { group: 'Data & systems', items: ['SQLite', 'MongoDB', 'Discrete-event simulation', 'Data structures & algorithms'] },
@@ -19,10 +20,15 @@ export const profile = {
   ],
   // The resume the About button downloads. Put your PDF at public/resume.pdf.
   resume: '/resume.pdf',
-  // PLACEHOLDERS: replace with your real certifications. One row per issuer; `url` (optional) links to the credential.
+  // One row per issuer. Each item shows its `score` (or `year`) after the name; `url` (optional) links to a credential.
   certifications: [
-    { issuer: 'Issuer name', items: [{ name: 'Certification name', year: 2026 }, { name: 'Another certification', year: 2025 }] },
-    { issuer: 'Another issuer', items: [{ name: 'Certification name', year: 2025 }] },
+    {
+      issuer: 'KV Sulur',
+      items: [
+        { name: 'Higher Secondary School, CBSE', score: '94%' },
+        { name: 'Senior Secondary School, CBSE', score: '87%' },
+      ],
+    },
   ],
   github: 'https://github.com/Naveen77qwerty',
   linkedin: 'https://www.linkedin.com/in/s-s-naveen-709970330',

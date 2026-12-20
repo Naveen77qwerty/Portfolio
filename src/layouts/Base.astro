@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import Mark from '../components/Mark.astro';
 
 interface Props {
   title: string;
@@ -14,8 +15,9 @@ const { title, description = 'Developer portfolio', settings = true } = Astro.pr
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" href="/favicon.ico" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
+    <link rel="icon" href="/favicon.ico?v=2" sizes="48x48" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta property="og:title" content={title} />
@@ -43,10 +45,32 @@ const { title, description = 'Developer portfolio', settings = true } = Astro.pr
         window.__settings = {
           motion: typeof s.motion === 'boolean' ? s.motion : !calm,
           speed: speed >= 0.25 && speed <= 2 ? speed : 1,
-          theme: s.theme === 'light' ? 'light' : 'dark',
+          // The system's light / dark choice, unless one was picked in Settings.
+          themePinned: s.themePinned === true,
+          theme: (s.themePinned === true ? s.theme === 'light' : matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark',
           sand: sand,
         };
         document.documentElement.dataset.theme = window.__settings.theme;
+        matchMedia('(prefers-color-scheme: light)').addEventListener('change', function (e) {
+          if (window.__settings.themePinned) return;
+          window.__settings.theme = e.matches ? 'light' : 'dark';
+          document.documentElement.dataset.theme = window.__settings.theme;
+        });
+        // Loading screen: only for the first page of a visit, and not with motion off. Ends once the page and its
+        // fonts are in (at least 1.2 s so it doesn't flash, at most 4 s).
+        var first = false;
+        try { first = !sessionStorage.getItem('portfolio-loaded'); sessionStorage.setItem('portfolio-loaded', '1'); } catch (e) {}
+        window.__loaderDone = !(first && window.__settings.motion) ? Promise.resolve() : new Promise(function (resolve) {
+          var root = document.documentElement, start = Date.now(), over = false;
+          root.classList.add('loading');
+          function finish() {
+            if (over) return;
+            over = true;
+            setTimeout(function () { root.classList.remove('loading'); resolve(); }, Math.max(0, 1200 - (Date.now() - start)));
+          }
+          addEventListener('load', function () { (document.fonts ? document.fonts.ready : Promise.resolve()).then(finish); });
+          setTimeout(finish, 4000);
+        });
         if (window.__settings.motion) {
           var html = document.documentElement;
           html.classList.add('anim');
@@ -56,6 +80,10 @@ const { title, description = 'Developer portfolio', settings = true } = Astro.pr
     </script>
   </head>
   <body class="min-h-dvh">
+    <div id="loader" aria-hidden="true">
+      <Mark class="loader-mark" />
+      <i class="loader-line"></i>
+    </div>
     <slot />
     {settings && (
       <a href="/settings/" class="label fixed right-7 top-4 z-30 sm:top-5 leading-[22.5px] text-mute hover:text-ink">Settings</a>

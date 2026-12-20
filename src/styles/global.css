@@ -45,7 +45,7 @@
 /* Text reveal: each word sits in a clipping mask and slides up into place.
    The page stays hidden until src/scripts/motion.ts has split the words, so
    nothing flashes. A timeout in Base.astro lifts the cover if the script fails. */
-html.anim:not(.ready) body {
+html.anim:not(.ready) body > :not(#loader) {
   opacity: 0;
 }
 .w {
@@ -192,4 +192,49 @@ html.cur-hot.cur-down .cur-ring i {
 }
 img {
   border-radius: var(--radius-img);
+}
+
+/* Loading screen (see Base.astro): the N mark draws in from the left over a thin line, in the theme's colours. */
+#loader {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 28px;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.5s, visibility 0.5s;
+}
+html.loading #loader {
+  opacity: 1;
+  visibility: visible;
+  transition: none;
+}
+.loader-mark {
+  width: 120px;
+  height: auto;
+}
+.loader-line {
+  width: 120px;
+  height: 1px;
+  background: var(--color-ink);
+  transform-origin: left;
+}
+html.loading .loader-mark {
+  animation: loader-wipe 1s cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+html.loading .loader-line {
+  animation: loader-fill 1.2s cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+@keyframes loader-wipe {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes loader-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
 }

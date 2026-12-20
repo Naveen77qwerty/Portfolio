@@ -33,7 +33,8 @@ addEventListener('pageshow', (e) => {
   if (e.persisted) {
     try {
       const saved = JSON.parse(localStorage.getItem('portfolio-settings') || '{}');
-      document.documentElement.dataset.theme = saved.theme === 'light' ? 'light' : 'dark';
+      const light = saved.themePinned ? saved.theme === 'light' : matchMedia('(prefers-color-scheme: light)').matches;
+      document.documentElement.dataset.theme = light ? 'light' : 'dark';
     } catch {}
   }
   show();

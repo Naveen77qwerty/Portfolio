@@ -38,7 +38,7 @@ function split(el: HTMLElement) {
 function prepare() {
   if (groups.length) return;
   const leaves = [...document.querySelectorAll<HTMLElement>(`header ${SELECTOR}, main ${SELECTOR}`)].filter(
-    (el) => el.children.length === 0 && el.textContent?.trim() && !el.closest('[data-preview], [data-more], [data-live], [data-years]'),
+    (el) => el.children.length === 0 && el.textContent?.trim() && !el.closest('[data-preview], [data-more], [data-live]'),
   );
   groups = leaves.map((el) => ({ el, words: split(el) }));
   words = groups.flatMap((g) => g.words);
@@ -76,5 +76,6 @@ function arm() {
   document.documentElement.classList.add('ready');
 }
 
-if (settings().motion) arm();
+// The words wait for the loading screen to lift, so the reveal is seen.
+if (settings().motion) ((window as any).__loaderDone as Promise<void>).then(arm);
 else document.documentElement.classList.add('ready');

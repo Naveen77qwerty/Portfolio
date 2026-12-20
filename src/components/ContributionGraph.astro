@@ -1,9 +1,8 @@
 ---
-// GitHub contributions drawn as sand: one grain pile per day, brighter and denser for busier days, one calendar year
-// at a time (never more than 12 months), with the years listed beside it to switch between.
+// GitHub contributions drawn as sand: one grain pile per day, brighter and denser for busier days.
 // The grains gather into the grid when it scrolls into view and scatter away from the pointer, the
 // same idea as the Particle Study. All of it is src/scripts/contributions.ts; this is the markup.
-import { getContributions, user, api, years, thisYear } from '../data/contributions.js';
+import { getContributions, user, api } from '../data/contributions.js';
 import { profile } from '../data/profile.js';
 
 const days = await getContributions();
@@ -11,65 +10,9 @@ const days = await getContributions();
 const json = JSON.stringify(days).replace(/</g, '\\u003c');
 ---
 
-<div class="w-full sm:max-w-[40rem]" data-contrib data-url={`${api}${user}`} data-year={thisYear}>
-  <div class="flex items-start gap-4">
-    <div class="min-w-0 flex-1">
-      <!-- Scrolls sideways only if a whole year cannot fit at a readable size (a phone). -->
-      <div class="overflow-x-auto pb-2 [scrollbar-width:thin]" data-scroll>
-        <canvas class="block sm:ml-auto" role="img" aria-label={`GitHub contributions in ${thisYear}`}></canvas>
-      </div>
-      <a href={profile.github} class="label mt-3 block tabular-nums text-mute hover:text-ink sm:text-right" data-live>GitHub contributions</a>
-    </div>
-    <!-- Three years span from the top row of boxes to the bottom row; the arrow below opens older years. -->
-    <div class="relative flex shrink-0 flex-col items-center gap-1.5" data-years style="margin-top:var(--grid-top,16px)">
-      <ul class="flex flex-col items-center justify-between" style="height:var(--grid-h,71px)" aria-label="Recent years">
-        {years.slice(0, 3).map((y) => (
-          <li class="shrink-0">
-            <button
-              type="button"
-              data-year-btn={y}
-              aria-pressed={y === thisYear ? 'true' : 'false'}
-              class="label block leading-none tabular-nums text-mute transition-colors hover:text-ink aria-pressed:text-ink"
-            >{y}</button>
-          </li>
-        ))}
-      </ul>
-      {years.length > 3 && (
-        <>
-          <button
-            type="button"
-            data-years-toggle
-            aria-expanded="false"
-            aria-haspopup="true"
-            aria-label="Show older years"
-            class="flex h-4 w-full items-center justify-center text-mute transition-[color,transform] duration-200 hover:text-ink aria-expanded:rotate-180 aria-expanded:text-ink"
-          >
-            <svg viewBox="0 0 12 8" width="11" height="7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M1.5 1.75 6 6.25 10.5 1.75" />
-            </svg>
-          </button>
-          <ul
-            data-years-menu
-            aria-label="Older years"
-            aria-hidden="true"
-            class="invisible pointer-events-none absolute left-1/2 top-[calc(100%+6px)] z-20 flex flex-col items-center gap-0.5 rounded-lg border border-line bg-bg/95 px-2 py-1.5 opacity-0 backdrop-blur-md -translate-x-1/2 -translate-y-1 transition-[opacity,transform,visibility] duration-150 ease-out data-[open=true]:visible data-[open=true]:pointer-events-auto data-[open=true]:opacity-100 data-[open=true]:translate-y-0"
-          >
-            {years.slice(3).map((y) => (
-              <li class="shrink-0">
-                <button
-                  type="button"
-                  data-year-btn={y}
-                  tabindex="-1"
-                  aria-pressed={y === thisYear ? 'true' : 'false'}
-                  class="label block rounded px-1.5 py-1 text-center leading-none tabular-nums text-mute transition-colors hover:text-ink aria-pressed:text-ink"
-                >{y}</button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </div>
-  </div>
+<div class="w-full sm:max-w-[34rem]" data-contrib data-url={`${api}${user}?y=last`}>
+  <canvas class="block sm:ml-auto" role="img" aria-label="GitHub contributions in the last year"></canvas>
+  <a href={profile.github} class="label mt-3 block tabular-nums text-mute hover:text-ink sm:text-right" data-live>GitHub contributions</a>
   <script type="application/json" data-contrib-data set:html={json} />
 </div>
 

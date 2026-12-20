@@ -14,8 +14,6 @@
 // The squares and names are drawn on the graph's own canvas; the grains and effects live on a second, screen-sized
 // canvas laid over the page, so they can come from, and be thrown, anywhere. Without motion everything is drawn,
 // still, on the first canvas.
-// One calendar year is shown at a time (January to December: never more than 12 months). The years beside the graph
-// switch it; after the first entrance, the grains realign inside the graph to the selected year's contributions.
 // Data arrives twice: a build-time snapshot in the page, then a fresh copy from the network, asked for again on every
 // page load (never from the browser's cache). The grains wait for the fresh copy (up to 8 s; at once if the request
 // fails) before they fly in, so the animation plays exactly once, with the latest numbers. A copy that arrives later
@@ -32,14 +30,13 @@ type Sand = {
 const root = document.querySelector<HTMLElement>('[data-contrib]');
 const canvas = root?.querySelector('canvas');
 const live = root?.querySelector<HTMLElement>('[data-live]');
-const box = root?.querySelector<HTMLElement>('[data-scroll]');
 
-if (root && canvas && live && box) start(root, canvas, live, box);
+if (root && canvas && live) start(root, canvas, live);
 
-function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement, box: HTMLElement) {
+function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) {
   const GAP = 3; // px between squares
   const LM = 38, TM = 16; // room for the day names on the left and the month names on top
-  const MIN_CELL = 6; // squares are never smaller than this: if a year does not fit, the graph scrolls sideways
+  const MIN_CELL = 7; // fewer weeks are shown rather than squares smaller than this
   const MAX_CELL = 10;
   const GRAINS = [1, 14, 24, 36, 50]; // per square, by level (a day with no contributions gets a single grain)
   const ALPHA_DARK = [0.3, 0.55, 0.72, 0.86, 1]; // grain opacity by level, on black paper
@@ -85,15 +82,7 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement, 
   readSand();
 
   const ctx = canvas.getContext('2d')!;
-  const localToday = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  };
-  const clipFuture = (list: Day[]) => {
-    const today = localToday();
-    return list.filter((d) => d[0] <= today);
-  };
-  let days: Day[] = clipFuture(JSON.parse(root.querySelector('[data-contrib-data]')!.textContent || 'null') ?? []);
+  let days: Day[] = JSON.parse(root.querySelector('[data-contrib-data]')!.textContent || 'null') ?? [];
   let weeks = 0, cell = 0, cols = 0, col0 = 0, firstDow = 0, dpr = 1, gs = 1;
   let cw = 0, ch = 0, gw = 0, gh = 0, BM = 0; // canvas size, grid size, bottom room (for the marks)
   let n = 0;
@@ -101,11 +90,6 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement, 
   let hx = new Float32Array(0), hy = new Float32Array(0), ph = new Float32Array(0), delay = new Float32Array(0);
   let wave = new Float32Array(0), rnd = new Float32Array(0), blow = new Float32Array(0);
   let day = new Int32Array(0); // which day's square each grain belongs to (column * 7 + row)
-  let lvl = new Uint8Array(0);
-  let alpha = new Float32Array(0);
-  type RetireGrain = { x: number; y: number; vx: number; vy: number; alpha: number; rate: number; ph: number };
-  let retire: RetireGrain[] = [];
-  let fading = false;
   let bucket = [0, 0, 0, 0, 0, 0]; // grains are stored level by level: bucket[l]..bucket[l+1]
   let ink = '233,232,228', mute = '123,122,118';
   let visible = false, started = false, armed = false, waiting = false, t0 = 0, last = 0, raf = 0, counter = 0;
@@ -113,14 +97,10 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement, 
   let summary = '', liveText = '', total = 0, hovering = false;
   let linked: number[] = []; // the grains that Links joins up
   let squares: { x: number; y: number; l: number }[] = [];
-  let padSquares: { x: number; y: number }[] = [];
-  let year = Number(root.dataset.year);
-  const cache = new Map<number, Day[]>(); // the years fetched so far
   let months: { x: number; sx: number; text: string; right: boolean }[] = [];
   let line = { x: 0, y: 0, dx: 0, dy: 0, nx: 0, ny: 0 }; // the drift line, in graph pixels
   let fx: HTMLCanvasElement | null = null; // the screen-sized sand layer, only made when motion is on
   let fxc: CanvasRenderingContext2D | null = null;
-  const targetAlpha = (l: number) => (lightPaper ? ALPHA_LIGHT : ALPHA_DARK)[l];
 
   const rgb = () => {
     const css = getComputedStyle(document.documentElement);
@@ -132,21 +112,18 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement, 
     mute = parse('--color-mute', mute);
     lightPaper = document.documentElement.dataset.theme === 'light';
     tint();
-    if (!fading && !retire.length) {
-      for (let i = 0; i < n; i++) alpha[i] = targetAlpha(lvl[i]);
-    }
   };
 
   const setText = (text: string) => (live.textContent = text);
-  const fmt = (v: number) => `${v.toLocaleString('en')} ${v === 1 ? 'contribution' : 'contributions'} in ${year}`;
+  const fmt = (v: number) => `${v.toLocaleString('en')} contributions in the last year`;
 
   // The total counts up from 0 like a digital counter, in step with the grains settling.
-  const countUp = (from = 0) => {
+  const countUp = () => {
     cancelAnimationFrame(counter);
     const start = performance.now(), dur = 2200 / P.speed;
     const tick = (now: number) => {
       const p = Math.min(1, (now - start) / dur);
-      liveText = fmt(Math.round(from + (total - from) * (1 - (1 - p) ** 3)));
+      liveText = fmt(Math.round(total * (1 - (1 - p) ** 3)));
       if (!hovering) setText(liveText);
       if (p < 1) counter = requestAnimationFrame(tick);
     };
@@ -186,23 +163,19 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement, 
   };
 
   // Squares: weeks run left to right (Sunday first), days top to bottom.
-  // keep: the grains already in the air or in their squares stay where they are and are given the new layout's squares
-  // to settle into (switching year), instead of starting over at home.
-  const build = (keep = false) => {
-    const W = box.clientWidth;
+  const build = () => {
+    const W = root.clientWidth;
     if (!days.length || !W) return;
     firstDow = new Date(days[0][0] + 'T00:00:00Z').getUTCDay();
     cols = Math.ceil((days.length + firstDow) / 7);
-    weeks = cols; // the whole year, every time
-    cell = Math.max(MIN_CELL, Math.min(MAX_CELL, (W - LM + GAP) / weeks - GAP));
-    col0 = 0;
+    weeks = Math.min(cols, Math.max(8, Math.floor((W - LM + GAP) / (MIN_CELL + GAP))));
+    cell = Math.min(MAX_CELL, (W - LM + GAP) / weeks - GAP);
+    col0 = cols - weeks;
     gs = Math.max(1, Math.min(1.5, cell / 6)) * (lightPaper ? 1.15 : 1);
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     gw = weeks * (cell + GAP) - GAP;
     gh = 7 * (cell + GAP) - GAP;
     BM = settings.sand.marks ? 24 : 0;
-    root.style.setProperty('--grid-top', `${TM}px`);
-    root.style.setProperty('--grid-h', `${gh}px`);
     cw = LM + gw;
     ch = TM + gh + BM;
     canvas.style.width = cw + 'px';
@@ -213,15 +186,6 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement, 
 
     const shown = days.map((d, i) => ({ d, col: Math.floor((i + firstDow) / 7), row: (i + firstDow) % 7 })).filter((c) => c.col >= col0);
     squares = shown.map((c) => ({ x: LM + (c.col - col0) * (cell + GAP), y: TM + c.row * (cell + GAP), l: c.d[2] }));
-    padSquares = [];
-    for (let col = col0; col < cols; col++) {
-      for (let row = 0; row < 7; row++) {
-        const idx = col * 7 + row - firstDow;
-        if (idx < 0 || idx >= days.length) {
-          padSquares.push({ x: LM + (col - col0) * (cell + GAP), y: TM + row * (cell + GAP) });
-        }
-      }
-    }
 
     // Month names: where a new month starts. One that would run off the right edge (the current month, when it
     // has only just begun) is right-aligned to it; a name too close to the next one gives way.
@@ -238,28 +202,14 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement, 
       months.push({ x: right ? cw : mx, sx, text: MONTH[month], right });
     }
 
-    const pool: { x: number; y: number; vx: number; vy: number; alpha: number; ph: number }[] = [];
-    if (keep) {
-      for (let i = 0; i < n; i++) {
-        if (alpha[i] > 0.004) pool.push({ x: x[i], y: y[i], vx: vx[i], vy: vy[i], alpha: alpha[i], ph: ph[i] });
-      }
-      for (const r of retire) {
-        if (r.alpha > 0.004) pool.push({ x: r.x, y: r.y, vx: r.vx, vy: r.vy, alpha: r.alpha, ph: r.ph });
-      }
-    }
-    retire = [];
-    fading = false;
-
     n = shown.reduce((s, c) => s + GRAINS[c.d[2]], 0);
     x = new Float32Array(n); y = new Float32Array(n); vx = new Float32Array(n); vy = new Float32Array(n);
     hx = new Float32Array(n); hy = new Float32Array(n); ph = new Float32Array(n); delay = new Float32Array(n);
     wave = new Float32Array(n); rnd = new Float32Array(n); blow = new Float32Array(n); day = new Int32Array(n);
-    lvl = new Uint8Array(n); alpha = new Float32Array(n);
     bucket = [0, 0, 0, 0, 0, 0];
     let k = 0;
     for (let l = 0; l < 5; l++) {
       bucket[l] = k;
-      const ta = targetAlpha(l);
       for (const c of shown) {
         if (c.d[2] !== l) continue;
         const ox = LM + (c.col - col0) * (cell + GAP), oy = TM + c.row * (cell + GAP);
@@ -270,61 +220,12 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement, 
           day[k] = c.col * 7 + c.row;
           wave[k] = (c.col - col0) * 0.012; // a soft wave from left to right
           rnd[k] = Math.random();
-          lvl[k] = l;
-          alpha[k] = ta;
           x[k] = hx[k];
           y[k] = hy[k];
         }
       }
     }
     bucket[5] = k;
-    if (keep) {
-      const M = pool.length;
-      if (M >= n) {
-        // Fewer commits: reuse `n` grains evenly across the old pool and dim the surplus down to none.
-        const used = new Uint8Array(M);
-        for (let i = 0; i < n; i++) {
-          const pIdx = Math.floor(((i + 0.5) * M) / n);
-          used[pIdx] = 1;
-          const p = pool[pIdx];
-          x[i] = p.x;
-          y[i] = p.y;
-          vx[i] = p.vx;
-          vy[i] = p.vy;
-          alpha[i] = p.alpha;
-          delay[i] = rnd[i] * 0.15;
-        }
-        for (let j = 0; j < M; j++) {
-          if (used[j]) continue;
-          const p = pool[j];
-          const dur = 0.45 + 0.25 * Math.random();
-          retire.push({ x: p.x, y: p.y, vx: p.vx * 0.4, vy: p.vy * 0.4, alpha: p.alpha, rate: p.alpha / dur, ph: p.ph });
-        }
-      } else {
-        // More commits: new grains start invisible (alpha 0) and undim into view as they settle;
-        // existing grains realign evenly into the new layout with continuous opacity.
-        for (let i = 0; i < n; i++) {
-          x[i] = hx[i] + (Math.random() - 0.5) * 14;
-          y[i] = hy[i] + (Math.random() - 0.5) * 14;
-          vx[i] = 0;
-          vy[i] = 0;
-          alpha[i] = 0;
-          delay[i] = rnd[i] * 0.28;
-        }
-        for (let j = 0; j < M; j++) {
-          const nIdx = Math.floor(((j + 0.5) * n) / M);
-          const p = pool[j];
-          x[nIdx] = p.x;
-          y[nIdx] = p.y;
-          vx[nIdx] = p.vx;
-          vy[nIdx] = p.vy;
-          alpha[nIdx] = p.alpha;
-          delay[nIdx] = rnd[nIdx] * 0.15;
-        }
-      }
-      fading = true;
-      t0 = performance.now();
-    }
     total = days.reduce((s, d) => s + d[1], 0);
     summary = fmt(total);
     liveText = summary;
@@ -333,8 +234,6 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement, 
     lineSetup();
     pickLinked();
     paint();
-    // If the year is wider than the box, start at its end (the latest weeks).
-    box.scrollLeft = box.scrollWidth;
   };
 
   // ---------- drawing ----------
@@ -350,12 +249,6 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement, 
         if (q.l !== l) continue;
         if (round) ctx.roundRect(q.x, q.y, cell, cell, round);
         else ctx.rect(q.x, q.y, cell, cell);
-      }
-      if (l === 0) {
-        for (const q of padSquares) {
-          if (round) ctx.roundRect(q.x, q.y, cell, cell, round);
-          else ctx.rect(q.x, q.y, cell, cell);
-        }
       }
       ctx.fill();
     }
@@ -400,7 +293,7 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement, 
 
   // Everything that moves, drawn with the graph's top-left corner at (ox, oy) on `g`. t: seconds on the page's
   // clock; tt: seconds since the grains began to gather; still: draw it standing still (motion off).
-  const paintMotion = (g: CanvasRenderingContext2D, ox: number, oy: number, t: number, tt: number, still: boolean, cl = -Infinity, cr = Infinity) => {
+  const paintMotion = (g: CanvasRenderingContext2D, ox: number, oy: number, t: number, tt: number, still: boolean) => {
     const A = settings.sand;
     const blowK = still ? 0 : Math.max(0, Math.min(1, tt * P.speed - 2.5)); // sand starts blowing once settled
     const sand = A.light ? P.light : ink; // with Light on, every grain takes the light's colour
@@ -408,14 +301,11 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement, 
     // The grains. A grain on the drift line's blowing side now and then lifts off along the line's normal,
     // fading as it goes, and reforms where it started.
     const lift = 40 + 80 * P.drift;
-    const perGrainAlpha = !still && (fading || retire.length > 0);
-    if (perGrainAlpha) {
-      g.fillStyle = `rgb(${sand})`;
-      for (let i = 0; i < n; i++) {
-        if (ox + hx[i] < cl || ox + hx[i] > cr || alpha[i] <= 0.002) continue;
-        const w = Math.sin(t * 0.9 + ph[i]) * P.wobble;
+    for (let l = 0; l < 5; l++) {
+      g.fillStyle = `rgba(${sand},${(lightPaper ? ALPHA_LIGHT : ALPHA_DARK)[l]})`;
+      for (let i = bucket[l]; i < bucket[l + 1]; i++) {
+        const w = still ? 0 : Math.sin(t * 0.9 + ph[i]) * P.wobble;
         let gx = x[i] + w, gy = y[i] - w;
-        let a = alpha[i];
         if (blowK > 0 && blow[i]) {
           const T = (6 + 6 * rnd[i]) / (0.35 + P.drift);
           const phase = ((t + ph[i] * 3) / T) % 1;
@@ -423,66 +313,25 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement, 
             const q = (phase - 0.6) / 0.4;
             gx += line.nx * q * q * lift * blowK;
             gy += line.ny * q * q * lift * blowK;
-            a *= 1 - q * blowK;
+            g.globalAlpha = 1 - q * blowK;
+            g.fillRect(ox + gx, oy + gy, gs, gs);
+            g.globalAlpha = 1;
+            continue;
           }
         }
-        g.globalAlpha = a;
         g.fillRect(ox + gx, oy + gy, gs, gs);
       }
-      for (const r of retire) {
-        if (ox + r.x < cl || ox + r.x > cr || r.alpha <= 0.002) continue;
-        const w = Math.sin(t * 0.9 + r.ph) * P.wobble;
-        g.globalAlpha = r.alpha;
-        g.fillRect(ox + r.x + w, oy + r.y - w, gs, gs);
-      }
-      g.globalAlpha = 1;
-      if (P.trail > 0) {
-        for (let l = 0; l < 5; l++) {
-          g.strokeStyle = `rgba(${sand},${targetAlpha(l)})`;
-          g.lineWidth = gs;
-          g.beginPath();
-          for (let i = bucket[l]; i < bucket[l + 1]; i++) {
-            if (alpha[i] <= 0.15 || vx[i] * vx[i] + vy[i] * vy[i] < 400 || ox + hx[i] < cl || ox + hx[i] > cr) continue;
-            g.moveTo(ox + x[i] - vx[i] * P.trail, oy + y[i] - vy[i] * P.trail);
-            g.lineTo(ox + x[i], oy + y[i]);
-          }
-          g.stroke();
-        }
-      }
-    } else {
-      for (let l = 0; l < 5; l++) {
-        g.fillStyle = `rgba(${sand},${targetAlpha(l)})`;
+      if (P.trail > 0 && !still) {
+        // Trails: a grain that is moving leaves a streak behind it; settled grains stay plain dots.
+        g.strokeStyle = g.fillStyle;
+        g.lineWidth = gs;
+        g.beginPath();
         for (let i = bucket[l]; i < bucket[l + 1]; i++) {
-          if (ox + hx[i] < cl || ox + hx[i] > cr) continue; // belongs to a part of the year scrolled out of view
-          const w = still ? 0 : Math.sin(t * 0.9 + ph[i]) * P.wobble;
-          let gx = x[i] + w, gy = y[i] - w;
-          if (blowK > 0 && blow[i]) {
-            const T = (6 + 6 * rnd[i]) / (0.35 + P.drift);
-            const phase = ((t + ph[i] * 3) / T) % 1;
-            if (phase > 0.6) {
-              const q = (phase - 0.6) / 0.4;
-              gx += line.nx * q * q * lift * blowK;
-              gy += line.ny * q * q * lift * blowK;
-              g.globalAlpha = 1 - q * blowK;
-              g.fillRect(ox + gx, oy + gy, gs, gs);
-              g.globalAlpha = 1;
-              continue;
-            }
-          }
-          g.fillRect(ox + gx, oy + gy, gs, gs);
+          if (vx[i] * vx[i] + vy[i] * vy[i] < 400) continue;
+          g.moveTo(ox + x[i] - vx[i] * P.trail, oy + y[i] - vy[i] * P.trail);
+          g.lineTo(ox + x[i], oy + y[i]);
         }
-        if (P.trail > 0 && !still) {
-          // Trails: a grain that is moving leaves a streak behind it; settled grains stay plain dots.
-          g.strokeStyle = g.fillStyle;
-          g.lineWidth = gs;
-          g.beginPath();
-          for (let i = bucket[l]; i < bucket[l + 1]; i++) {
-            if (vx[i] * vx[i] + vy[i] * vy[i] < 400 || ox + hx[i] < cl || ox + hx[i] > cr) continue;
-            g.moveTo(ox + x[i] - vx[i] * P.trail, oy + y[i] - vy[i] * P.trail);
-            g.lineTo(ox + x[i], oy + y[i]);
-          }
-          g.stroke();
-        }
+        g.stroke();
       }
     }
 
@@ -493,7 +342,7 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement, 
         const xs = LM + gw * sp;
         g.fillStyle = `rgba(${sand},1)`;
         for (let i = 0; i < n; i++) {
-          if (alpha[i] > 0.15 && Math.abs(x[i] - xs) < 11) g.fillRect(ox + x[i] - 0.4, oy + y[i] - 0.4, gs * 1.9, gs * 1.9);
+          if (Math.abs(x[i] - xs) < 11) g.fillRect(ox + x[i] - 0.4, oy + y[i] - 0.4, gs * 1.9, gs * 1.9);
         }
         g.strokeStyle = `rgba(${ink},0.4)`;
         g.lineWidth = 1;
@@ -605,12 +454,8 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement, 
     last = now;
     const t = (now - t0) / 1000;
     const R2 = P.radius * P.radius;
-    let stillFading = false;
     for (let i = 0; i < n; i++) {
-      if (t * P.speed < delay[i]) {
-        if (fading) stillFading = true;
-        continue; // not started yet: hangs in the air
-      }
+      if (t * P.speed < delay[i]) continue; // not started yet: hangs in the air
       const dx = x[i] - px, dy = y[i] - py, d2 = dx * dx + dy * dy;
       if (d2 < R2 && d2 > 0.01) {
         const d = Math.sqrt(d2), f = 1 - d / P.radius;
@@ -621,45 +466,19 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement, 
       vy[i] += ((hy[i] - y[i]) * 7 - vy[i] * 5.3) * dt;
       x[i] += vx[i] * dt;
       y[i] += vy[i] * dt;
-      if (fading) {
-        const ta = targetAlpha(lvl[i]);
-        const diff = ta - alpha[i];
-        if (Math.abs(diff) <= 0.004) alpha[i] = ta;
-        else {
-          alpha[i] += diff * Math.min(1, dt * 6);
-          stillFading = true;
-        }
-      }
     }
-    for (let j = retire.length - 1; j >= 0; j--) {
-      const r = retire[j];
-      const dx = r.x - px, dy = r.y - py, d2 = dx * dx + dy * dy;
-      if (d2 < R2 && d2 > 0.01) {
-        const d = Math.sqrt(d2), f = 1 - d / P.radius;
-        r.vx += (dx / d) * f * P.force * dt;
-        r.vy += (dy / d) * f * P.force * dt;
-      }
-      r.vx -= r.vx * Math.min(1, 5 * dt);
-      r.vy -= r.vy * Math.min(1, 5 * dt);
-      r.x += r.vx * dt;
-      r.y += r.vy * dt;
-      r.alpha = Math.max(0, r.alpha - Math.max(r.rate * 0.6, r.alpha * 4.2) * dt);
-      if (r.alpha <= 0.002) retire.splice(j, 1);
-    }
-    fading = stillFading;
 
     const r = canvas.getBoundingClientRect();
     fxc!.clearRect(0, 0, innerWidth, innerHeight);
-    const view = box.getBoundingClientRect(); // grains of squares scrolled out of the box are not drawn
-    paintMotion(fxc!, r.left, r.top, now / 1000, t, false, view.left - 2, view.right + 2);
+    paintMotion(fxc!, r.left, r.top, now / 1000, t, false);
     // The grains keep flying even if you scroll past the graph, until they have settled; only then does the loop stop
     // (and start again when the graph is next on screen).
-    if (visible || fading || retire.length > 0 || t < (P.hang * 0.35 + 3.5) / P.speed) raf = requestAnimationFrame(step);
+    if (visible || t < (P.hang * 0.35 + 3.5) / P.speed) raf = requestAnimationFrame(step);
     else clearLayer();
   };
 
   const run = () => {
-    if (!raf && armed && (visible || fading || retire.length > 0 || (performance.now() - t0) / 1000 < (P.hang * 0.35 + 3.5) / P.speed)) {
+    if (!raf && armed && (visible || (performance.now() - t0) / 1000 < (P.hang * 0.35 + 3.5) / P.speed)) {
       last = performance.now();
       raf = requestAnimationFrame(step);
     }
@@ -669,9 +488,7 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement, 
   const dayAt = (cx: number, cy: number) => {
     if (cx < LM) return undefined;
     const col = Math.floor((cx - LM) / (cell + GAP)) + col0, row = Math.floor((cy - TM) / (cell + GAP));
-    if (col < col0 || col >= cols || row < 0 || row >= 7) return undefined;
-    const idx = col * 7 + row - firstDow;
-    return idx >= 0 && idx < days.length ? days[idx] : undefined;
+    return row >= 0 && row < 7 ? days[col * 7 + row - firstDow] : undefined;
   };
   canvas.addEventListener('pointermove', (e) => {
     const r = canvas.getBoundingClientRect();
@@ -682,8 +499,6 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement, 
     if (d) {
       const when = new Date(d[0] + 'T00:00:00Z').toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
       setText(`${d[1]} ${d[1] === 1 ? 'contribution' : 'contributions'} · ${when}`);
-    } else {
-      setText(liveText);
     }
   });
   canvas.addEventListener('pointerleave', () => {
@@ -715,16 +530,16 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement, 
       } else if (visible && settings.motion) run();
     },
     { threshold: 0.3 },
-  ).observe(box);
+  ).observe(canvas);
 
   // Rebuilt in place when the width changes (phone turned, window resized): no second gather.
-  let lastW = box.clientWidth;
+  let lastW = root.clientWidth;
   new ResizeObserver(() => {
-    if (box.clientWidth === lastW) return;
-    lastW = box.clientWidth;
+    if (root.clientWidth === lastW) return;
+    lastW = root.clientWidth;
     build();
     layer();
-  }).observe(box);
+  }).observe(root);
 
   // Light/dark switch is a data-theme change on <html>.
   new MutationObserver(() => {
@@ -748,121 +563,23 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement, 
 
   rgb();
   document.fonts?.ready.then(() => days.length && paint()); // redraw the names once the font is in
-  if (days.length) {
-    cache.set(year, days);
-    build();
-  } else root.hidden = true;
+  if (days.length) build();
+  else root.hidden = true;
   layer();
   addEventListener('resize', layer);
 
-  // The years beside the graph. Three show; the arrow below opens a floating pop-down with all years.
-  const yearBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-year-btn]')];
-  const yearsBox = root.querySelector<HTMLElement>('[data-years]');
-  const yearsToggle = root.querySelector<HTMLButtonElement>('[data-years-toggle]');
-  const yearsMenu = root.querySelector<HTMLElement>('[data-years-menu]');
-  const menuBtns = yearsMenu ? [...yearsMenu.querySelectorAll<HTMLButtonElement>('[data-year-btn]')] : [];
-  const setMenuOpen = (open: boolean) => {
-    if (!yearsToggle || !yearsMenu) return;
-    yearsToggle.setAttribute('aria-expanded', String(open));
-    yearsToggle.setAttribute('aria-label', open ? 'Close older years' : 'Show older years');
-    yearsMenu.setAttribute('aria-hidden', String(!open));
-    if (open) yearsMenu.setAttribute('data-open', 'true');
-    else yearsMenu.removeAttribute('data-open');
-    menuBtns.forEach((b) => (b.tabIndex = open ? 0 : -1));
-  };
-  if (yearsToggle && yearsMenu) {
-    yearsToggle.addEventListener('click', (e) => {
-      e.stopPropagation();
-      setMenuOpen(yearsToggle.getAttribute('aria-expanded') !== 'true');
-    });
-    document.addEventListener('pointerdown', (e) => {
-      if (yearsToggle.getAttribute('aria-expanded') === 'true' && !yearsBox?.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
-    });
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && yearsToggle.getAttribute('aria-expanded') === 'true') {
-        setMenuOpen(false);
-        yearsToggle.focus();
-      }
-    });
-  }
-  const mark = (y: number) => yearBtns.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.yearBtn) === y)));
-  let picking = 0; // the latest pick, so a slow answer to an earlier one is ignored
-  let pendingYear: number | null = null;
-  const pick = async (y: number) => {
-    if (y === pendingYear) return;
-    if (y === year) {
-      if (pendingYear === null) return;
-      picking++;
-      pendingYear = null;
-      mark(year);
-      hovering = false;
-      setText(liveText);
-      return;
-    }
-    const mine = ++picking;
-    pendingYear = y;
-    mark(y);
-    let data = cache.get(y);
-    if (!data) {
-      hovering = false;
-      setText(`Loading ${y}…`);
-      try {
-        const res = await fetch(`${root.dataset.url}?y=${y}`, { cache: 'no-store' });
-        data = clipFuture((await res.json()).contributions.map((d: any) => [d.date, d.count, d.level]) as Day[]);
-        cache.set(y, data);
-      } catch {
-        if (mine === picking) {
-          pendingYear = null;
-          mark(year);
-          setText(liveText);
-        }
-        return;
-      }
-    }
-    if (mine !== picking) return;
-    pendingYear = null;
-    const was = total;
-    year = y;
-    days = data;
-    if (armed && settings.motion) {
-      // Already gathered once: the grains stay and realign into this year's squares; no second flight from the edges.
-      build(true);
-      countUp(was);
-      run();
-    } else {
-      build();
-      if (started) gather();
-    }
-  };
-  yearBtns.forEach((b) =>
-    b.addEventListener('click', () => {
-      setMenuOpen(false);
-      pick(Number(b.dataset.yearBtn));
-    }),
-  );
-
-  // Fresh copy. If it differs from the build snapshot it replaces it: normally before the grains start (they wait
-  // for it, see the observer above); if it arrives later, the gathered grains realign inside the graph.
-  const initialYear = year;
-  const initialPicking = picking;
-  const freshReady = fetch(`${root.dataset.url}?y=${initialYear}`, { cache: 'no-store' })
+  // Fresh copy. If it differs from what the page was built with it replaces it: normally before the grains have
+  // started (they wait for it, see the observer above), so nothing is replayed; if it is very late, the graph
+  // just takes the new numbers in place.
+  const freshReady = fetch(root.dataset.url!, { cache: 'no-store' })
     .then((r) => r.json())
     .then((data) => {
-      const fresh: Day[] = clipFuture(data.contributions.map((d: any) => [d.date, d.count, d.level]));
-      if (year !== initialYear || pendingYear !== null || picking !== initialPicking) return;
-      cache.set(initialYear, fresh);
+      const fresh: Day[] = data.contributions.map((d: any) => [d.date, d.count, d.level]);
       if (JSON.stringify(fresh) === JSON.stringify(days)) return;
-      const was = total;
       days = fresh;
       root.hidden = false;
-      lastW = box.clientWidth;
-      if (armed && settings.motion) {
-        build(true);
-        countUp(was);
-        run();
-      } else build();
+      lastW = root.clientWidth;
+      build();
     })
     .catch(() => {});
 }

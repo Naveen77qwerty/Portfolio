@@ -54,7 +54,10 @@ const blitMat = new THREE.ShaderMaterial({ vertexShader: quadV, fragmentShader: 
   void main(){ vec3 t = texture2D(tMap, vUv).rgb; gl_FragColor = vec4(clamp(mix(uBg + t, uBg - t, uWhite), 0.0, 1.0), 1.0); }`,
   uniforms: { tMap: { value: trailRT.texture }, uBg: { value: new THREE.Vector3(5 / 255, 5 / 255, 6 / 255) }, uWhite: { value: 0 } }, depthTest: false, depthWrite: false });
 for (const [sc, mt] of [[fadeScene, fadeMat], [blitScene, blitMat]]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mt); q.frustumCulled = false; sc.add(q); }
-let trailReset = true, baseAlpha = 0.27;
+let trailReset = true, baseAlpha = 0.27, paperMix = 0;
+// PORTFOLIO: the paper is exactly the page's colour: three.js dims an sRGB clear colour, so these are given as linear values.
+const raw = hex => new THREE.Color().setRGB(((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255, THREE.LinearSRGBColorSpace);
+const PAPER_DARK = raw(0x050506), PAPER_LIGHT = raw(0xf2f1ed), PAPER_BG = new THREE.Color();
 /* Adaptive detail. When frames run long the cloud sheds grains and draws the rest larger, so it keeps
    its weight. Measured on the reference: 524,288 points at size 1.300, then 262,144 at 1.609, then
    131,072 at 2.276. It only ever stepped down, so neither does this. */
@@ -102,8 +105,13 @@ function weigh(src, flip) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0, w, h);
   const d = x.getImageData(0, 0, w, h).data, n = w * h, L = new Float32Array(n), Al = new Float32Array(n);
-  let mean = 0, ws = 0;
-  for (let i = 0; i < n; i++) { Al[i] = d[i * 4 + 3] / 255; L[i] = (0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2]) / 255; mean += L[i] * Al[i]; ws += Al[i]; }
+  let mean = 0, ws = 0, colorWeight = 0;
+  for (let i = 0; i < n; i++) {
+    const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2];
+    Al[i] = d[i * 4 + 3] / 255; L[i] = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; mean += L[i] * Al[i]; ws += Al[i];
+    if (Math.max(r, g, b) - Math.min(r, g, b) > 12) colorWeight += Al[i];
+  }
+  const colorImage = ws > 0 && colorWeight / ws > 0.01;
   const ink = ws > 0 && mean / ws > 0.55;           // dark ink on light paper
   const inv = ink !== flip;
   const T = new Float32Array(n), Wt = new Float32Array(n);
@@ -130,7 +138,7 @@ function weigh(src, flip) {
     B[i * 4] = -(dr - dl) * slope; B[i * 4 + 1] = (dd - du) * slope; B[i * 4 + 2] = Math.random(); B[i * 4 + 3] = 1;
     C[i * 4] = d[k * 4]; C[i * 4 + 1] = d[k * 4 + 1]; C[i * 4 + 2] = d[k * 4 + 2]; C[i * 4 + 3] = 255;
   }
-  return { A, B, C };
+  return { A, B, C, colorImage };
 }
 
 /* ---------- the sand, on the GPU ---------- */
@@ -229,14 +237,15 @@ void main(){
   gl_PointSize = uSize * (uCamZ / -mv.z) * (1.0 + vScan * 0.7);
 }`;
 const ptsFrag = `
-uniform vec3 uColor; uniform vec3 uLight; uniform float uAlpha, uLightOn, uWhite, uTrail, uTrailGain;
+uniform vec3 uColor; uniform vec3 uLight; uniform float uAlpha, uLightOn, uWhite, uTrail, uTrailGain, uColorImage;
 varying float vMove; varying float vWake;
 varying float vA; varying float vShade; varying float vScan; varying vec3 vColor;
 void main(){
   vec2 c = gl_PointCoord - 0.5; if (dot(c, c) > 0.25) discard;
   vec3 col = mix(vColor, uLight * mix(1.2, 0.5, uWhite), clamp(vShade * 1.1, 0.0, 1.0) * uLightOn);
+  col = mix(col, mix(vec3(0.0), vColor, uColorImage), uWhite);
   float a = uAlpha * vA * mix(1.0, 0.25 + 1.5 * vShade, uLightOn) * (1.0 + vScan * 3.0) * (1.0 - 0.55 * vWake * (1.0 - vScan));
-  if (uTrail > 0.5) { gl_FragColor = vec4(mix(col, vec3(1.0) - col, uWhite), a * vMove * uTrailGain); return; }
+  if (uTrail > 0.5) { gl_FragColor = vec4(mix(vec3(1.0) - col, col, uWhite), a * vMove * uTrailGain); return; }
   gl_FragColor = vec4(col, a);
 }`;
 
@@ -254,7 +263,7 @@ function makeColorTex(arr) { const t = new THREE.DataTexture(arr, W, H, THREE.RG
 function weighAll() {
   packs.forEach(p => { p.tA.dispose(); p.tB.dispose(); p.tColor.dispose(); });
   const flip = S.white && S.trueWhite;
-  packs = pictures.map(src => { const w = weigh(src, flip); return { A: w.A, tA: makeTex(w.A), tB: makeTex(w.B), tColor: makeColorTex(w.C) }; });
+  packs = pictures.map(src => { const w = weigh(src, flip); return { A: w.A, tA: makeTex(w.A), tB: makeTex(w.B), tColor: makeColorTex(w.C), colorImage: w.colorImage }; });
   S.pic = Math.min(S.pic, packs.length - 1);
 }
 
@@ -282,12 +291,13 @@ function buildSim() {
   geo.setAttribute('ref', new THREE.BufferAttribute(ref, 2));
   const mat = new THREE.ShaderMaterial({ vertexShader: ptsVert, fragmentShader: ptsFrag, transparent: true, depthWrite: false, depthTest: false,
     uniforms: { tPos: { value: null }, tVel: { value: null }, tA: U.tA, tB: { value: null }, tColor: { value: null }, uSize: { value: 1 }, uCamZ: { value: 4 }, uScan: { value: 99 }, uBreath: { value: 0 },
-      uLightOn: { value: 0 }, uWhite: { value: 0 }, uTrail: { value: 0 }, uTrailGain: { value: 0.6 }, uScanO: { value: new THREE.Vector2() }, uScanW: { value: 60 }, uLightPos: { value: new THREE.Vector3(0, 0, 1) }, uColor: { value: new THREE.Color() }, uLight: { value: new THREE.Color() }, uAlpha: { value: 0.3 } } });
+      uLightOn: { value: 0 }, uWhite: { value: 0 }, uColorImage: { value: 0 }, uTrail: { value: 0 }, uTrailGain: { value: 0.6 }, uScanO: { value: new THREE.Vector2() }, uScanW: { value: 60 }, uLightPos: { value: new THREE.Vector3(0, 0, 1) }, uColor: { value: new THREE.Color() }, uLight: { value: new THREE.Color() }, uAlpha: { value: 0.3 } } });
   points = new THREE.Points(geo, mat); points.frustumCulled = false; scene.add(points);
 }
 
 function setPic(i, travel) {
   S.pic = i; U.tA.value = packs[i].tA; points.material.uniforms.tB.value = packs[i].tB; points.material.uniforms.tColor.value = packs[i].tColor;
+  points.material.uniforms.uColorImage.value = packs[i].colorImage ? 1 : 0;
   if (travel) U.uTravelChange.value = U.uTravelTime.value;
   pickTrackers(); thumbs(); meta(); size();   // PORTFOLIO: size() refits the frame to this picture's shape
   if (tipEl && !document.contains(tipEl)) hideTip();
@@ -296,13 +306,10 @@ function meta() { $('meta').innerHTML = `${String(S.pic + 1).padStart(2, '0')} /
 
 function paint() {
   document.documentElement.classList.toggle('white', S.white);
-  const bg = S.white ? 0xf2f1ed : 0x050506;
-  renderer.setClearColor(new THREE.Color().setRGB(((bg >> 16) & 255) / 255, ((bg >> 8) & 255) / 255, (bg & 255) / 255, THREE.LinearSRGBColorSpace), 1);   // PORTFOLIO: three.js dims a sRGB clear colour; this keeps the paper exactly the page's colour blitMat.uniforms.uBg.value.set(((bg >> 16) & 255) / 255, ((bg >> 8) & 255) / 255, (bg & 255) / 255); blitMat.uniforms.uWhite.value = S.white ? 1 : 0; trailReset = true;
+  trailReset = true;
   const m = points.material;
-  m.blending = S.white ? THREE.NormalBlending : THREE.AdditiveBlending;
   m.uniforms.uColor.value.set(S.white ? '#18181a' : '#f1eee6');
-  m.uniforms.uLight.value.set(S.lightCol); m.uniforms.uWhite.value = S.white ? 1 : 0;
-  baseAlpha = (S.white ? 0.42 : 0.27) * Math.sqrt(524288 / (N * LOD_KEEP[lod])); m.uniforms.uAlpha.value = baseAlpha;
+  m.uniforms.uLight.value.set(S.lightCol);
   m.uniforms.uSize.value = 1.05 * renderer.getPixelRatio() * LOD_SIZE[lod];
   m.needsUpdate = true;
   renderer.clear();
@@ -490,6 +497,16 @@ function loop() {
 const BREATH_W = 2 * Math.PI / 5.6;        // one slow breath every 5.6 s
 function step() {
   const raw = clock.getDelta(), real = Math.min(raw, 1 / 30);
+  paperMix += ((S.white ? 1 : 0) - paperMix) * (1 - Math.exp(-real * 7));
+  PAPER_BG.copy(PAPER_DARK).lerp(PAPER_LIGHT, paperMix);
+  renderer.setClearColor(PAPER_BG, 1);
+  blitMat.uniforms.uBg.value.set(5 / 255 + (242 - 5) / 255 * paperMix, 5 / 255 + (241 - 5) / 255 * paperMix, 6 / 255 + (237 - 6) / 255 * paperMix);
+  blitMat.uniforms.uWhite.value = paperMix;
+  const mode = points.material;
+  mode.blending = paperMix > 0.5 ? THREE.NormalBlending : THREE.AdditiveBlending;
+  mode.uniforms.uWhite.value = paperMix;
+  baseAlpha = (0.27 + 0.38 * paperMix) * Math.sqrt(524288 / (N * LOD_KEEP[lod]));
+  mode.uniforms.uAlpha.value = baseAlpha;
   const travelDuration = 0.35 + 1.6 * U.uHang.value;
   const traveling = U.uTravelTime.value - U.uTravelChange.value < travelDuration;
   const dt = real * (traveling ? TRAVEL_RATE : S.speed);
@@ -580,7 +597,7 @@ addEventListener('keydown', e => {   // PORTFOLIO: keys never steal the page's o
   else if (e.key === 's' || e.key === 'S') toggleLight();
 });
 function owDim() { $('owRow').classList.toggle('dim', !S.white); }
-function setPaper(white) { S.white = white; if (S.trueWhite) { weighAll(); setPic(S.pic, false); } paint(); lineSync(); owDim(); siteTheme(white); }
+function setPaper(white, fromSystem) { S.white = white; if (S.trueWhite) { weighAll(); setPic(S.pic, false); } paint(); lineSync(); owDim(); siteTheme(white, fromSystem); }
 $('paper').addEventListener('click', () => setPaper(!S.white));
 /* PORTFOLIO: full screen shows just the picture's box */
 $('full').addEventListener('click', async () => {
@@ -669,9 +686,15 @@ const markGroup = (sel, key, value) => document.querySelectorAll(sel).forEach(b 
 const rangeFill = el => el.style.setProperty('--p', `${(el.value - el.min) / (el.max - el.min) * 100}%`);
 
 /* paper is the site's theme: switching it here switches the whole site, and the other way round */
-function siteTheme(white) { site.theme = white ? 'light' : 'dark'; root.dataset.theme = site.theme; saveSite(); markGroup('[data-theme-btn]', 'themeBtn', site.theme); }
-markGroup('[data-theme-btn]', 'themeBtn', site.theme);
-document.querySelectorAll('[data-theme-btn]').forEach(b => b.addEventListener('click', () => { if ((b.dataset.themeBtn === 'light') !== S.white) setPaper(b.dataset.themeBtn === 'light'); }));
+const themeChoice = () => site.themePinned ? site.theme : 'system';
+function siteTheme(white, fromSystem) { if (!fromSystem) site.themePinned = true; site.theme = white ? 'light' : 'dark'; root.dataset.theme = site.theme; saveSite(); markGroup('[data-theme-btn]', 'themeBtn', themeChoice()); }
+markGroup('[data-theme-btn]', 'themeBtn', themeChoice());
+const systemLight = matchMedia('(prefers-color-scheme: light)');
+systemLight.addEventListener('change', e => { if (!site.themePinned) setPaper(e.matches, true); });
+document.querySelectorAll('[data-theme-btn]').forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.themeBtn === 'system') { site.themePinned = false; setPaper(systemLight.matches, true); }
+  else setPaper(b.dataset.themeBtn === 'light');
+}));
 
 /* the text reveal on the site's other pages */
 markGroup('[data-motion-btn]', 'motionBtn', site.motion ? 'on' : 'off');
