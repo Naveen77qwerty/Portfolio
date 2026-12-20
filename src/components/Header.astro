@@ -1,5 +1,5 @@
 ---
-// The site header: name on the left, nav on the right (its links scroll to the home page's
+// The site header: the N mark on the left, nav on the right (its links scroll to the home page's
 // sections). On phones the nav drops to its own row so nothing overflows. Pages other than
 // home pass `back` and get just a "← Back" link at the top left instead; anything placed
 // inside the tag goes at the top right, before the Settings link (`settings={false}` drops it,
@@ -11,9 +11,10 @@ interface Props {
 }
 const { back, settings = true, projectBack = false } = Astro.props;
 import { profile } from '../data/profile.js';
+import Mark from './Mark.astro';
 ---
 
-<header class:list={['fixed inset-x-0 top-0 z-10 flex gap-3 bg-bg/80 px-7 py-4 backdrop-blur sm:flex-row sm:items-start sm:justify-between sm:py-5', back ? 'items-start justify-between' : 'flex-col']}>
+<header class:list={['fixed inset-x-0 top-0 z-10 flex gap-3 bg-bg/80 px-7 py-4 backdrop-blur sm:flex-row sm:justify-between sm:py-5', back ? 'items-start justify-between sm:items-start' : 'flex-col sm:items-center']}>
   {back ? (<>
     <a href={back} data-back={projectBack ? undefined : ''} data-project-back={projectBack ? '' : undefined} class="label block w-fit leading-[22.5px] text-mute hover:text-ink">← Back</a>
     <div class="flex gap-5 leading-[22.5px]">
@@ -22,9 +23,8 @@ import { profile } from '../data/profile.js';
     </div>
   </>
   ) : (<>
-  <a href="/" class="block">
-    <b class="block text-[15px] font-semibold uppercase tracking-title">{profile.name}</b>
-    <span class="label mt-1.5 block text-mute">{profile.role}</span>
+  <a href="/" class="block w-fit text-ink" aria-label={`${profile.name}, home`}>
+    <Mark class="h-11 w-auto" />
   </a>
   <nav class="label flex w-full justify-between gap-5 leading-[22.5px] text-mute sm:w-auto sm:justify-start">
     <a href="#about" class="hover:text-ink">About</a>

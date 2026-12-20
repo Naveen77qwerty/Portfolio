@@ -38,14 +38,15 @@ const contacts = [
 ].filter(Boolean) as { href: string; label: string; box: string; icon: string; fill?: boolean }[];
 ---
 
-<Base title={`${profile.name} · Portfolio`} description={profile.tagline} settings={false}>
+<Base title={`${profile.name} · Portfolio`} description={`${profile.greeting} ${profile.tagline}`} settings={false}>
   <Header />
 
   <main class="px-7">
     <section id="hero" class="flex min-h-dvh flex-col justify-end pb-16">
       <p class="label text-mute">{profile.role}</p>
       <h1 class="mt-4 max-w-3xl text-4xl font-medium leading-tight sm:text-6xl">
-        {profile.tagline}
+        <span class="block">{profile.greeting}</span>
+        <span class="block">{profile.tagline}</span>
       </h1>
     </section>
 
@@ -99,7 +100,7 @@ const contacts = [
                   {g.items.map((c) => (
                     <li>
                       {c.url ? <a href={c.url} target="_blank" rel="noopener noreferrer" class="hover:underline">{c.name}</a> : c.name}
-                      <span class="text-mute"> · {c.year}</span>
+                      <span class="text-mute"> · {c.score ?? c.year}</span>
                     </li>
                   ))}
                 </ul>
