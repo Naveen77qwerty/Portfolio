@@ -64,7 +64,8 @@ async function start(marks: Mark[]) {
   const frameOf = (w: number, h: number) => {
     const r = active.el.getBoundingClientRect();
     const mx = Math.min(18, w * 0.04), my = Math.min(30, h * 0.1);
-    return { l: r.left + mx, r: r.right - mx, t: r.top + my, b: r.bottom - my };
+    const left = r.left + (active.el.dataset.align === 'right' ? r.width * 0.35 : 0);
+    return { l: left + mx, r: r.right - mx, t: r.top + my, b: r.bottom - my };
   };
 
   /* The words keep their space: the sand and the rulers thin out under them. Where the lines of text sit on the
