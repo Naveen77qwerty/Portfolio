@@ -56,20 +56,22 @@ const { title, description = 'Developer portfolio', settings = true } = Astro.pr
           window.__settings.theme = e.matches ? 'light' : 'dark';
           document.documentElement.dataset.theme = window.__settings.theme;
         });
-        // Loading screen: only for the first page of a visit, and not with motion off. Ends once the page and its
-        // fonts are in (at least 1.2 s so it doesn't flash, at most 4 s).
-        var first = false;
-        try { first = !sessionStorage.getItem('portfolio-loaded'); sessionStorage.setItem('portfolio-loaded', '1'); } catch (e) {}
-        window.__loaderDone = !(first && window.__settings.motion) ? Promise.resolve() : new Promise(function (resolve) {
+        // Loading screen (the mark writing itself): on every refresh and on arriving at the site, not when clicking
+        // from page to page or going Back, and not with motion off. It lasts until the writing is done, holds the
+        // finished mark for over a second, and waits for the page and its fonts (at most 6.5 s).
+        var nav = (performance.getEntriesByType('navigation')[0] || {}).type;
+        var within = document.referrer.indexOf(location.origin + '/') === 0;
+        var show = nav === 'reload' || (nav !== 'back_forward' && !within);
+        window.__loaderDone = !(show && window.__settings.motion) ? Promise.resolve() : new Promise(function (resolve) {
           var root = document.documentElement, start = Date.now(), over = false;
           root.classList.add('loading');
           function finish() {
             if (over) return;
             over = true;
-            setTimeout(function () { root.classList.remove('loading'); resolve(); }, Math.max(0, 1200 - (Date.now() - start)));
+            setTimeout(function () { root.classList.remove('loading'); resolve(); }, Math.max(0, 2050 - (Date.now() - start)));
           }
           addEventListener('load', function () { (document.fonts ? document.fonts.ready : Promise.resolve()).then(finish); });
-          setTimeout(finish, 4000);
+          setTimeout(finish, 6500);
         });
         if (window.__settings.motion) {
           var html = document.documentElement;
@@ -81,8 +83,7 @@ const { title, description = 'Developer portfolio', settings = true } = Astro.pr
   </head>
   <body class="min-h-dvh">
     <div id="loader" aria-hidden="true">
-      <Mark class="loader-mark" />
-      <i class="loader-line"></i>
+      <Mark class="loader-mark" write />
     </div>
     <slot />
     {settings && (

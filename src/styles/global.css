@@ -194,7 +194,7 @@ img {
   border-radius: var(--radius-img);
 }
 
-/* Loading screen (see Base.astro): the N mark draws in from the left over a thin line, in the theme's colours. */
+/* Loading screen (see Base.astro): the N mark writes itself, in the theme's colours. */
 #loader {
   position: fixed;
   inset: 0;
@@ -202,12 +202,11 @@ img {
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 28px;
   background: var(--color-bg);
   color: var(--color-ink);
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.5s, visibility 0.5s;
+  transition: opacity 0.6s ease, visibility 0.6s;
 }
 html.loading #loader {
   opacity: 1;
@@ -215,26 +214,24 @@ html.loading #loader {
   transition: none;
 }
 .loader-mark {
-  width: 120px;
+  width: min(220px, 56vw);
   height: auto;
 }
-.loader-line {
-  width: 120px;
-  height: 1px;
-  background: var(--color-ink);
-  transform-origin: left;
+/* Each pen stroke draws itself: the dash is the whole path, slid into view. Hidden until its turn, so that the round
+   end of the brush doesn't leave a dot before the pen gets there. */
+.pen {
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1;
+  opacity: 0;
 }
-html.loading .loader-mark {
-  animation: loader-wipe 1s cubic-bezier(0.6, 0, 0.2, 1) both;
+html.loading .pen {
+  animation: pen-draw var(--time) cubic-bezier(0.45, 0.05, 0.35, 1) var(--start) forwards;
 }
-html.loading .loader-line {
-  animation: loader-fill 1.2s cubic-bezier(0.6, 0, 0.2, 1) both;
+html:not(.loading) .pen {
+  stroke-dashoffset: 0; /* the screen is fading away: keep the mark whole */
+  opacity: 1;
 }
-@keyframes loader-wipe {
-  from { clip-path: inset(0 100% 0 0); }
-  to { clip-path: inset(0 0 0 0); }
-}
-@keyframes loader-fill {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
+@keyframes pen-draw {
+  from { stroke-dashoffset: 1; opacity: 1; }
+  to { stroke-dashoffset: 0; opacity: 1; }
 }

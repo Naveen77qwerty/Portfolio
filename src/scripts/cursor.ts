@@ -50,8 +50,15 @@ function start() {
   });
   addEventListener('pointerdown', () => root.classList.add('cur-down'));
   addEventListener('pointerup', () => root.classList.remove('cur-down'));
-  document.addEventListener('mouseleave', () => root.classList.remove('cur-on'));
-  document.addEventListener('mouseenter', () => root.classList.add('cur-on'));
+  // Off the page (another window, the browser's own bars, a second screen): take the dot and ring away. A mouseout
+  // with nothing to go to is the pointer leaving the window; `blur` covers switching away without moving it. The next
+  // pointer move brings them back.
+  const leave = () => root.classList.remove('cur-on', 'cur-down');
+  document.addEventListener('mouseout', (e) => {
+    if (!e.relatedTarget) leave();
+  });
+  root.addEventListener('mouseleave', leave);
+  addEventListener('blur', leave);
   document.addEventListener('fullscreenchange', () => root.classList.toggle('has-cursor', !document.fullscreenElement));
 
   root.classList.add('has-cursor');
