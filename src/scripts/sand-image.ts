@@ -36,7 +36,7 @@ async function load(src: string, crop: Crop | null) {
   return c;
 }
 
-async function start() {
+async function start(marks: Mark[]) {
   const root = document.documentElement;
   const narrow = innerWidth < 700;
 
@@ -129,7 +129,7 @@ async function start() {
   };
 
   const E = createSandEngine({
-    canvas: gl, hud, host: layer, interactive: turnable, orbitOn: document.body, sway: false, snapPaper: true,
+    canvas: gl, hud, host: layer, interactive: turnable, orbitOn: document.body, sway: false, snapPaper: true, transparent: true,
     frameOf,
     height: narrow ? 256 : 512,   // 524,288 grains, the same as the Settings page; half of that on a phone
     maskOf: () => mask,
@@ -230,4 +230,4 @@ async function start() {
   }
 }
 
-if (marks.length) start();
+for (const mark of marks) start([mark]);
