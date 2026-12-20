@@ -61,11 +61,21 @@ async function start(marks: Mark[]) {
   const pictures = await Promise.all(wanted.map((w) => load(w.src, w.crop)));
 
   let active = marks[0];
+  let frameHeight = active.el.getBoundingClientRect().height;
+  let fromHeight = frameHeight, targetHeight = frameHeight, frameStarted = 0;
+  const currentFrameHeight = () => {
+    if (!frameStarted) return frameHeight;
+    const t = Math.min(1, (performance.now() - frameStarted) / 220);
+    const eased = 1 - (1 - t) ** 3;
+    frameHeight = fromHeight + (targetHeight - fromHeight) * eased;
+    if (t === 1) frameStarted = 0;
+    return frameHeight;
+  };
   const frameOf = (w: number, h: number) => {
     const r = active.el.getBoundingClientRect();
     const mx = Math.min(18, w * 0.04), my = Math.min(30, h * 0.1);
     const left = r.left + (active.el.dataset.align === 'right' ? r.width * 0.35 : 0);
-    return { l: left + mx, r: r.right - mx, t: r.top + my, b: r.bottom - my };
+    return { l: left + mx, r: r.right - mx, t: r.top + my, b: r.top + currentFrameHeight() - my };
   };
 
   /* The words keep their space: the sand and the rulers thin out under them. Where the lines of text sit on the
@@ -142,6 +152,20 @@ async function start(marks: Mark[]) {
       paintMask();
     },
   });
+
+  new ResizeObserver(([entry]) => {
+    fromHeight = currentFrameHeight();
+    targetHeight = entry.target.getBoundingClientRect().height;
+    frameStarted = performance.now();
+    if (!settings().motion) {
+      const redrawFrame = () => {
+        E.reframe();
+        E.once(1 / 60);
+        if (frameStarted) requestAnimationFrame(redrawFrame);
+      };
+      requestAnimationFrame(redrawFrame);
+    }
+  }).observe(active.el);
 
   /* every control on the Settings page, applied to the pictures here */
   const apply = () => {
