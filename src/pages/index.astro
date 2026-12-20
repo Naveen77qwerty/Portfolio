@@ -2,20 +2,28 @@
 import Base from '../layouts/Base.astro';
 import { projects, homeProjects } from '../data/projects.js';
 import { profile } from '../data/profile.js';
+import SandImage from '../components/SandImage.astro';
 import Header from '../components/Header.astro';
 import ProjectIndex from '../components/ProjectIndex.astro';
 
 // The home page shows the first six projects; /projects/ has all of them.
 const shown = homeProjects;
 
+/* A picture behind each section, drawn as sand (src/components/SandImage.astro). All four are the stand-in for
+   now: drop the real ones into public/assets and change the src here.
+     title    1920x1080 (16:9)    about  1280x1600 (4:5, a portrait)
+     projects 1920x640  (3:1)     contact 1600x900 (16:9)
+   A picture whose subject sits off to one side can take phoneCrop={[left, width, top, height]} (fractions of
+   the picture) to show a narrow screen just that part of it. */
+const art = {
+  title: '/assets/Header_image.png',
+  about: '/assets/Header_image.png',
+  projects: '/assets/Header_image.png',
+  contact: '/assets/Header_image.png',
+};
+
 // Contact links, each with a small icon (drawn in the text colour). Missing ones are skipped.
 const contacts = [
-  profile.email && {
-    href: `mailto:${profile.email}`,
-    label: profile.email,
-    box: '0 0 16 16',
-    icon: '<rect x="1.5" y="3" width="13" height="10" rx="1.5" /><path d="m2 4.5 6 4.5 6-4.5" />',
-  },
   {
     href: profile.github,
     label: 'GitHub',
@@ -28,6 +36,12 @@ const contacts = [
     label: 'LinkedIn',
     box: '0 0 16 16',
     icon: '<rect x="1.5" y="1.5" width="13" height="13" rx="2" /><path d="M5 7v4.5M5 4.7v.1M8 11.5V7m0 2c0-1.2.8-2 1.9-2s1.6.7 1.6 2v2.5" />',
+  },
+  profile.email && {
+    href: `mailto:${profile.email}`,
+    label: profile.email,
+    box: '0 0 16 16',
+    icon: '<rect x="1.5" y="3" width="13" height="10" rx="1.5" /><path d="m2 4.5 6 4.5 6-4.5" />',
   },
   {
     href: profile.instagram,
@@ -42,15 +56,18 @@ const contacts = [
   <Header />
 
   <main class="px-7">
-    <section id="hero" class="flex min-h-dvh flex-col justify-end pb-16">
+    <!-- Each section has its own picture behind it (the same sample for now: change the src to give it its own). -->
+    <section id="hero" class="relative flex min-h-dvh flex-col justify-end pb-16">
+      <SandImage src={art.title} alt="Two hands holding a cat's cradle of string." background />
       <p class="label text-mute">{profile.role}</p>
       <h1 class="mt-4 max-w-3xl text-4xl font-medium leading-tight sm:text-6xl">
-        <span class="block">{profile.greeting}</span>
+        <span class="block" data-type>{profile.greeting}</span>
         <span class="block">{profile.tagline}</span>
       </h1>
     </section>
 
-    <section id="about" class="py-16">
+    <section id="about" class="relative py-16">
+      <SandImage src={art.about} alt="" background />
       <h2 class="text-3xl font-medium leading-none tracking-tight text-mute sm:text-5xl" data-title>About Me</h2>
       {profile.about.map((p) => <p class="mt-6 max-w-2xl text-lg leading-relaxed">{p}</p>)}
       <div class="mt-10 max-w-3xl">
@@ -111,7 +128,8 @@ const contacts = [
       </div>
     </section>
 
-    <section id="projects" class="py-16">
+    <section id="projects" class="relative py-16">
+      <SandImage src={art.projects} alt="" background />
       <h2 class="text-3xl font-medium leading-none tracking-tight text-mute sm:text-5xl" data-title>
         <a href="/projects/" class="inline-flex items-baseline gap-3 hover:text-ink">Projects<span class="text-xl sm:text-3xl" aria-hidden="true">→</span></a>
       </h2>
@@ -125,9 +143,10 @@ const contacts = [
       )}
     </section>
 
-    <section id="contact" class="py-16">
+    <section id="contact" class="relative min-h-[70dvh] py-16">
+      <SandImage src={art.contact} alt="" background />
       <h2 class="text-3xl font-medium leading-none tracking-tight text-mute sm:text-5xl" data-title>Contact</h2>
-      <div class="mt-6 flex flex-wrap gap-x-8 gap-y-3">
+      <div class="mt-6 flex flex-col items-start gap-y-6">
         {contacts.map((c) => (
           <a href={c.href} class="label inline-flex items-center gap-2.5 border-b border-line pb-1 hover:border-ink">
             <svg viewBox={c.box} width="14" height="14" fill={c.fill ? 'currentColor' : 'none'} stroke={c.fill ? 'none' : 'currentColor'} stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={c.icon} />

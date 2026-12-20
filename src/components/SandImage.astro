@@ -1,0 +1,36 @@
+---
+// A picture drawn as sand, with every Settings control applied (src/scripts/sand-engine.js, the same engine as the
+// Settings page). Use this for any picture added to the site, in place of <img>.
+//   <SandImage src="/assets/x.png" alt="What it shows" />           in the flow of the page, 16:9 unless `class` says
+//   <SandImage src="/assets/x.png" alt="..." background />          behind the words of the block it is put in
+// A background picture takes no room; its block needs `relative`. There is one cloud of sand per page: it moves to
+// whichever of these blocks is most on screen, and flies across into that block's picture.
+interface Props {
+  src: string;
+  alt: string;                   // '' for a picture that is only decoration
+  background?: boolean;
+  phoneCrop?: [number, number, number?, number?];  // on a narrow screen show only this slice: left, width, top and
+                                                   // height, as fractions of the picture (top and height optional)
+  strength?: number;             // 0..1, for a block with a lot of reading in it
+  class?: string;
+}
+const { src, alt, background = false, phoneCrop, strength, class: cls = 'aspect-video w-full' } = Astro.props;
+const place = 'pointer-events-none absolute inset-0';
+const sand = {
+  'data-sand': '', 'data-src': src,
+  'data-phone-crop': phoneCrop?.join(','), 'data-strength': strength,
+  ...(alt ? { role: 'img', 'aria-label': alt } : { 'aria-hidden': 'true' }),
+};
+---
+
+{background ? (
+  <div {...sand} class={place}></div>
+) : (
+  <div class:list={['relative', cls]}>
+    <div {...sand} class={place}></div>
+  </div>
+)}
+
+<script>
+  import '../scripts/sand-image.ts';
+</script>
