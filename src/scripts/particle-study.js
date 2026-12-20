@@ -27,6 +27,8 @@ const E = createSandEngine({
 });
 const { S, U, LINE } = E;
 Object.assign(LINE, window.__settings.sand.line);   // PORTFOLIO: remembered between visits
+let preferredTrackCount = window.__settings.sand.nTrack;
+let preferredTrails = window.__settings.sand.trails;
 $('meta').innerHTML = `WEIGHING THE SAND<br>${E.total.toLocaleString('en-US')} POINTS`;
 
 /* PORTFOLIO: scrolling over the picture scrolls the page; zoom is for full screen */
@@ -128,7 +130,7 @@ $('cbtn').addEventListener('click', () => { const c = $('credits'); c.style.disp
 const speedOf = v => 0.1 * Math.pow(15, v), fadeOf = v => 0.3 * Math.pow(0.02, v);
 const sl = { sDrift: v => U.uDrift.value = v, sSplash: v => U.uSplash.value = v, sGather: v => U.uHang.value = 0.15 + Math.pow(1 - v, 1.6) * 5.5, sDepth: v => U.uDepth.value = v * 0.75,
   sSpeed: v => S.speed = speedOf(v), sTrail: v => S.fade = fadeOf(v) };
-function setDraw(k, v) { S[k] = v; if (k in window.__settings.sand) { window.__settings.sand[k] = v; saveSand(); } if (k === 'scan' && v) E.restartScan(); const b = document.querySelector(`[data-d="${k}"]`); if (b) b.setAttribute('aria-pressed', String(v)); E.clear(); }
+function setDraw(k, v) { S[k] = v; if (k in window.__settings.sand) { window.__settings.sand[k] = v; if (k === 'trails') preferredTrails = v; saveSand(); } if (k === 'scan' && v) E.restartScan(); const b = document.querySelector(`[data-d="${k}"]`); if (b) b.setAttribute('aria-pressed', String(v)); E.clear(); }
 /* PORTFOLIO: the sand sliders are remembered, and the pictures on the other pages read the same values */
 const SAND = { sDrift: 'drift', sSplash: 'splash', sGather: 'gather', sDepth: 'depth', sSpeed: 'speed', sTrail: 'trail' };
 function saveSand() { try { localStorage.setItem('portfolio-settings', JSON.stringify(window.__settings)); } catch (e) {} markChanged(); }
@@ -139,7 +141,7 @@ for (const id in sl) { const el = $(id); sl[id](el.value / 100); el.addEventList
   if (id === 'sTrail' && !S.trails) setDraw('trails', true);
 }); }
 document.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => setDraw(b.dataset.d, !S[b.dataset.d])));
-document.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', () => { S.nTrack = +b.dataset.t; document.querySelectorAll('[data-t]').forEach(o => o.setAttribute('aria-pressed', String(o === b))); E.pickTrackers(); }));
+document.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', () => { S.nTrack = preferredTrackCount = +b.dataset.t; document.querySelectorAll('[data-t]').forEach(o => o.setAttribute('aria-pressed', String(o === b))); E.pickTrackers(); }));
 document.querySelectorAll('[data-tr]').forEach(b => b.addEventListener('click', () => { U.uMelt.value = +b.dataset.tr; E.replay(); document.querySelectorAll('[data-tr]').forEach(o => o.setAttribute('aria-pressed', String(o === b))); }));
 document.querySelectorAll('[data-ow]').forEach(b => b.addEventListener('click', () => {
   const t = b.dataset.ow === 'true'; document.querySelectorAll('[data-ow]').forEach(o => o.setAttribute('aria-pressed', String(o === b)));
@@ -251,3 +253,25 @@ $('flip').addEventListener('click', () => { LINE.side *= -1; lineSync(); });
 
   settingsReady = true;
 }
+
+const setWidthLimits = () => {
+  const enabled = document.documentElement.clientWidth >= 1280;
+  const dense = document.querySelector('[data-t="40"]');
+  const trails = document.querySelector('[data-d="trails"]');
+  const trailSlider = $('sTrail');
+  for (const control of [dense, trails, trailSlider]) {
+    if (!control) continue;
+    control.disabled = !enabled;
+    control.title = enabled ? '' : 'Available on wide screens (1280 px and above).';
+  }
+  const sand = window.__settings.sand;
+  const trackCount = enabled ? preferredTrackCount : 11;
+  if (S.nTrack !== trackCount) { S.nTrack = trackCount; E.pickTrackers(); }
+  document.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.t === trackCount)));
+  const trailsOn = enabled && preferredTrails;
+  if (S.trails !== trailsOn) { S.trails = trailsOn; E.clear(); }
+  trails?.setAttribute('aria-pressed', String(trailsOn));
+};
+setWidthLimits();
+addEventListener('resize', setWidthLimits);
+window.visualViewport?.addEventListener('resize', setWidthLimits);

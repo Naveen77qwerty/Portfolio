@@ -3,7 +3,7 @@ import Base from '../layouts/Base.astro';
 import Header from '../components/Header.astro';
 
 // One look for every control, so the page reads as part of the site.
-const seg = 'label min-h-11 border-l border-line px-4 text-mute first:border-l-0 hover:text-ink aria-pressed:bg-ink aria-pressed:text-bg';
+const seg = 'label min-h-11 border-l border-line px-4 text-mute first:border-l-0 hover:text-ink aria-pressed:bg-ink aria-pressed:text-bg disabled:cursor-not-allowed disabled:opacity-40';
 const chip = `${seg} border border-line`;
 const link =
   'label relative border-b border-line pb-1 text-mute hover:border-ink hover:text-ink after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[""]';

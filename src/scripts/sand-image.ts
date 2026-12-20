@@ -177,11 +177,12 @@ async function start(marks: Mark[]) {
     U.uMelt.value = a.melt === 1 ? 1 : 0;
     S.speed = 0.1 * Math.pow(15, a.speed / 100);
     S.fade = 0.3 * Math.pow(0.02, a.trail / 100);
-    S.trails = !!a.trails; S.light = !!a.light; S.lightCol = a.lightCol;
+    S.trails = document.documentElement.clientWidth >= 1280 && !!a.trails; S.light = !!a.light; S.lightCol = a.lightCol;
     S.track = !!a.track; S.links = !!a.links; S.scan = !!a.scan; S.marks = !!a.marks; S.guide = !!a.guide;
     S.trueWhite = !!a.trueWhite;
     S.marks = false; S.guide = false;   // no grid and no drift line on the page itself, whatever Settings says
-    if (S.nTrack !== a.nTrack) { S.nTrack = a.nTrack; E.pickTrackers(); }
+    const trackCount = document.documentElement.clientWidth >= 1280 ? a.nTrack : 11;
+    if (S.nTrack !== trackCount) { S.nTrack = trackCount; E.pickTrackers(); }
     E.setLine(a.line);
     E.setLightColour(a.lightCol);
   };
@@ -218,7 +219,7 @@ async function start(marks: Mark[]) {
     }, true);
   }
 
-  addEventListener('resize', () => E.size());
+  addEventListener('resize', () => { apply(); E.size(); });
   new MutationObserver(() => { E.S.white = root.dataset.theme === 'light'; E.paint(); })
     .observe(root, { attributes: true, attributeFilter: ['data-theme'] });
 
