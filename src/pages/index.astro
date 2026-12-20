@@ -9,18 +9,7 @@ import ProjectIndex from '../components/ProjectIndex.astro';
 // The home page shows the first six projects; /projects/ has all of them.
 const shown = homeProjects;
 
-/* A picture behind each section, drawn as sand (src/components/SandImage.astro). All four are the stand-in for
-   now: drop the real ones into public/assets and change the src here.
-     title    1920x1080 (16:9)    about  1280x1600 (4:5, a portrait)
-     projects 1920x640  (3:1)     contact 1600x900 (16:9)
-   A picture whose subject sits off to one side can take phoneCrop={[left, width, top, height]} (fractions of
-   the picture) to show a narrow screen just that part of it. */
-const art = {
-  title: '/assets/Header_image.png',
-  about: '/assets/Header_image.png',
-  projects: '/assets/Header_image.png',
-  contact: '/assets/Header_image.png',
-};
+const titleImage = '/assets/Header_image.png';
 
 // Contact links, each with a small icon (drawn in the text colour). Missing ones are skipped.
 const contacts = [
@@ -56,9 +45,8 @@ const contacts = [
   <Header />
 
   <main class="px-7">
-    <!-- Each section has its own picture behind it (the same sample for now: change the src to give it its own). -->
     <section id="hero" class="relative flex min-h-dvh flex-col justify-end pb-16">
-      <SandImage src={art.title} alt="Two hands holding a cat's cradle of string." background />
+      <SandImage src={titleImage} alt="Two hands holding a cat's cradle of string." background />
       <p class="label text-mute">{profile.role}</p>
       <h1 class="mt-4 max-w-3xl text-4xl font-medium leading-tight sm:text-6xl">
         <span class="block" data-type>{profile.greeting}</span>
@@ -67,7 +55,6 @@ const contacts = [
     </section>
 
     <section id="about" class="relative py-16">
-      <SandImage src={art.about} alt="" background />
       <h2 class="text-3xl font-medium leading-none tracking-tight text-mute sm:text-5xl" data-title>About Me</h2>
       {profile.about.map((p) => <p class="mt-6 max-w-2xl text-lg leading-relaxed">{p}</p>)}
       <div class="mt-10 max-w-3xl">
@@ -129,7 +116,6 @@ const contacts = [
     </section>
 
     <section id="projects" class="relative py-16">
-      <SandImage src={art.projects} alt="" background />
       <h2 class="text-3xl font-medium leading-none tracking-tight text-mute sm:text-5xl" data-title>
         <a href="/projects/" class="inline-flex items-baseline gap-3 hover:text-ink">Projects<span class="text-xl sm:text-3xl" aria-hidden="true">→</span></a>
       </h2>
@@ -144,7 +130,6 @@ const contacts = [
     </section>
 
     <section id="contact" class="relative min-h-[70dvh] py-16">
-      <SandImage src={art.contact} alt="" background />
       <h2 class="text-3xl font-medium leading-none tracking-tight text-mute sm:text-5xl" data-title>Contact</h2>
       <div class="mt-6 flex flex-col items-start gap-y-6">
         {contacts.map((c) => (

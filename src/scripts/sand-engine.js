@@ -354,10 +354,8 @@ export function createSandEngine(o) {
      the camera is pulled back until the picture fits inside it, whatever the box's size or shape. */
   let SW = 1, SH = 1, FRAME = { l: 0, r: 1, t: 0, b: 1 };
   function pictureExtent() { const s = pictures[S.pic], asp = s ? s.width / s.height : 1.6, X = Math.min(1.25, 0.82 * asp); return { X, Y: X / asp }; }
-  function size() {
-    const host = o.host || glc;
-    const w = SW = Math.max(1, host.clientWidth), h = SH = Math.max(1, host.clientHeight);
-    renderer.setSize(w, h, false);
+  function reframe() {
+    const w = SW, h = SH;
     camera.aspect = w / h;
     const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), e = pictureExtent();
     const mx = Math.min(18, w * 0.04), my = Math.min(30, h * 0.1);       // room for the corner crosses and the labels
@@ -368,6 +366,12 @@ export function createSandEngine(o) {
     if (Math.abs(cx - w / 2) > 0.5 || Math.abs(cy - h / 2) > 0.5) camera.setViewOffset(w, h, w / 2 - cx, h / 2 - cy, w, h);
     else camera.clearViewOffset();                                       // cropping it, so grains still swarm in from outside the box
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  }
+  function size() {
+    const host = o.host || glc;
+    const w = SW = Math.max(1, host.clientWidth), h = SH = Math.max(1, host.clientHeight);
+    renderer.setSize(w, h, false);
+    reframe();
     const d = Math.min(devicePixelRatio, 2); hud.width = w * d; hud.height = h * d;
     const db = renderer.getDrawingBufferSize(new THREE.Vector2()); trailRT.setSize(db.x, db.y); trailReset = true; hx.setTransform(d, 0, 0, d, 0, 0);
     if (points) points.material.uniforms.uRes.value.set(db.x, db.y);
@@ -567,7 +571,7 @@ export function createSandEngine(o) {
   }
 
   return {
-    S, U, LINE, setLine, size, paint, meta, pickTrackers, weighAll, setPic, controls,
+    S, U, LINE, setLine, size, reframe, paint, meta, pickTrackers, weighAll, setPic, controls,
     get total() { return N; },
     get pictures() { return pictures; },
     get count() { return packs.length; },

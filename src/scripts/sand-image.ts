@@ -46,6 +46,14 @@ async function start() {
   const layer = document.createElement('div');
   layer.setAttribute('aria-hidden', 'true');
   layer.style.cssText = 'position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden';
+  const clipToActive = () => {
+    const r = active.el.getBoundingClientRect();
+    const top = Math.max(0, r.top), right = Math.min(innerWidth, r.right);
+    const bottom = Math.min(innerHeight, r.bottom), left = Math.max(0, r.left);
+    layer.style.clipPath = right <= left || bottom <= top
+      ? 'inset(100% 0 0 0)'
+      : `inset(${top}px ${innerWidth - right}px ${innerHeight - bottom}px ${left}px)`;
+  };
   const gl = document.createElement('canvas'), hud = document.createElement('canvas');
   for (const c of [gl, hud]) { c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'; layer.append(c); }
   document.body.prepend(layer);
@@ -61,6 +69,11 @@ async function start() {
   const pictures = await Promise.all(wanted.map((w) => load(w.src, w.crop)));
 
   let active = marks[0];
+  const frameOf = (w: number, h: number) => {
+    const r = active.el.getBoundingClientRect();
+    const mx = Math.min(18, w * 0.04), my = Math.min(30, h * 0.1);
+    return { l: r.left + mx, r: r.right - mx, t: r.top + my, b: r.bottom - my };
+  };
 
   /* The words keep their space: the sand and the rulers thin out under them. Where the lines of text sit on the
      page is measured now and then, because that costs the browser a fresh layout; the clearing itself is drawn
@@ -125,11 +138,14 @@ async function start() {
 
   const E = createSandEngine({
     canvas: gl, hud, host: layer, interactive: turnable, orbitOn: document.body, sway: false, snapPaper: true,
+    frameOf,
     height: narrow ? 256 : 512,   // 524,288 grains, the same as the Settings page; half of that on a phone
     maskOf: () => mask,
     beforeFrame: () => {
       const now = performance.now();
       if (now - moved < 400 || now - measuredAt > 400) { measuredAt = now; measure(); pick(); }
+      clipToActive();
+      E.reframe();
       if (header) pinned = read(header, false);
       paintMask();
     },
@@ -215,7 +231,7 @@ async function start() {
     const redraw = () => {
       if (queued) return;
       queued = true;
-      requestAnimationFrame(() => { queued = false; measuredAt = -1e9; E.size(); E.once(1 / 1000); });
+      requestAnimationFrame(() => { queued = false; measuredAt = -1e9; pick(); clipToActive(); E.size(); E.once(1 / 1000); });
     };
     addEventListener('scroll', redraw, { passive: true });
     addEventListener('resize', redraw);
