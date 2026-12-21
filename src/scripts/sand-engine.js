@@ -94,7 +94,7 @@ void main(){
 }`;
 const ptsVert = `
 uniform sampler2D tPos; uniform sampler2D tVel; uniform sampler2D tA; uniform sampler2D tB; uniform sampler2D tColor;
-uniform float uSize, uCamZ, uScan, uLightOn, uBreath; uniform vec3 uLightPos; uniform vec2 uScanO; uniform float uScanW;
+uniform float uSize, uCamZ, uScan, uLightOn, uBreath, uFlat; uniform vec3 uLightPos; uniform vec2 uScanO; uniform float uScanW;
 varying float vMove; varying float vWake;
 attribute vec2 ref;
 varying float vA; varying float vShade; varying float vScan; varying vec3 vColor;
@@ -108,7 +108,9 @@ void main(){
   vec4 mv = modelViewMatrix * vec4(bp, 1.0);
   gl_Position = projectionMatrix * mv;
   float fade = 1.0 - smoothstep(0.5, 1.0, P.w);
-  vA = (0.2 + 0.8 * A.w) * fade * (1.0 + min(sp * 0.2, 0.7)) * (0.85 + 0.3 * B.z);
+  float aBase = (0.2 + 0.8 * A.w) * fade * (1.0 + min(sp * 0.2, 0.7)) * (0.85 + 0.3 * B.z);
+  // a cloud that is being read as a picture wants none of that weighting: each grain, its own colour, full strength
+  vA = mix(aBase, fade, uFlat);
   vec3 n = normalize(vec3(B.xy, 1.0));
   vec3 L = normalize(uLightPos - bp);
   vShade = uLightOn * pow(max(dot(n, L), 0.0), 1.6);
@@ -210,7 +212,11 @@ export function createSandEngine(o) {
   const W = 1024;
   let H = o.height || 512, N = W * H;
   const S = { pic: 0, white: root.dataset.theme === 'light', trueWhite: false, melt: 0, light: false, lightCol: LIGHTS[0][1],
-    track: true, links: true, scan: false, trails: false, marks: true, guide: true, nTrack: 11, speed: 1, fade: 0.052, strength: 1 };
+    track: true, links: true, scan: false, trails: false, marks: true, guide: true, nTrack: 11, speed: 1, fade: 0.052, strength: 1,
+    /* How solidly the cloud is drawn, apart from how strong it is. At 1 the grains are the airy haze the Settings
+       page shows; raised together they close up until the picture itself is what the grains are, which is what a
+       picture coming into focus on the page does. `hud` fades the rulers and trackers out from over it. */
+    gain: 1, grainSize: 1, hud: 1, flat: 0 };
   const U = {
     tA: { value: null }, uTime: { value: 0 }, uDt: { value: 1 / 60 }, uTravelTime: { value: 0 }, uTravelChange: { value: 0 }, uHang: { value: 2 }, uMelt: { value: 0 },
     uSplash: { value: 0.7 }, uDrift: { value: 0.8 }, uDepth: { value: 0.6 }, uMouseOn: { value: 0 }, uKick: { value: 0 },
@@ -256,7 +262,7 @@ export function createSandEngine(o) {
     transparent: !!o.transparent, depthTest: false, depthWrite: false });
   for (const [sc, mt] of [[fadeScene, fadeMat], [blitScene, blitMat]]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mt); q.frustumCulled = false; sc.add(q); }
   // snapPaper: start on the paper the page is already using, instead of fading to it from black
-  let trailReset = true, baseAlpha = 0.27, paperMix = o.snapPaper && S.white ? 1 : 0, lod = 0, slowFrames = 0, swayPrev = 0;
+  let trailReset = true, baseAlpha = 0.27, baseSize = 1, paperMix = o.snapPaper && S.white ? 1 : 0, lod = 0, slowFrames = 0, swayPrev = 0;
   const PAPER_BG = new THREE.Color();
 
   let pictures = [], packs = [], gpu, posVar, velVar, points, rowBuf = new Float32Array(W * 4);
@@ -294,7 +300,7 @@ export function createSandEngine(o) {
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
     geo.setAttribute('ref', new THREE.BufferAttribute(ref, 2));
     const mat = new THREE.ShaderMaterial({ vertexShader: ptsVert, fragmentShader: ptsFrag, transparent: true, depthWrite: false, depthTest: false,
-      uniforms: { tPos: { value: null }, tVel: { value: null }, tA: U.tA, tB: { value: null }, tColor: { value: null }, uSize: { value: 1 }, uCamZ: { value: 4 }, uScan: { value: 99 }, uBreath: { value: 0 },
+      uniforms: { tPos: { value: null }, tVel: { value: null }, tA: U.tA, tB: { value: null }, tColor: { value: null }, uSize: { value: 1 }, uCamZ: { value: 4 }, uScan: { value: 99 }, uBreath: { value: 0 }, uFlat: { value: 0 },
         uLightOn: { value: 0 }, uWhite: { value: 0 }, uColorImage: { value: 0 }, uTrail: { value: 0 }, uTrailGain: { value: 0.6 }, uScanO: { value: new THREE.Vector2() }, uScanW: { value: 60 }, uLightPos: { value: new THREE.Vector3(0, 0, 1) }, uColor: { value: new THREE.Color() }, uLight: { value: new THREE.Color() }, uAlpha: { value: 0.3 },
         uPremul: { value: o.transparent ? 1 : 0 }, uMaskOn: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uMask: { value: null } } });
     points = new THREE.Points(geo, mat); points.frustumCulled = false; scene.add(points);
@@ -315,7 +321,8 @@ export function createSandEngine(o) {
     const m = points.material;
     m.uniforms.uColor.value.set(S.white ? '#18181a' : '#f1eee6');
     m.uniforms.uLight.value.set(S.lightCol);
-    m.uniforms.uSize.value = 1.05 * renderer.getPixelRatio() * LOD_SIZE[lod];
+    baseSize = 1.05 * renderer.getPixelRatio() * LOD_SIZE[lod];
+    m.uniforms.uSize.value = baseSize * S.grainSize;
     m.needsUpdate = true;
     renderer.clear();
   }
@@ -382,9 +389,10 @@ export function createSandEngine(o) {
   const f2 = n => (n < 0 ? '−' : '+') + Math.abs(n).toFixed(2);
   const project = (wx, wy) => { v3.set(wx, wy, 0).project(camera); return v3.z < 1 ? [(v3.x + 1) / 2 * SW, (1 - v3.y) / 2 * SH] : null; };
   function overlay() {
+    const hudA = S.strength * S.hud;
     const ink = S.white ? 'rgba(18,18,20,' : 'rgba(233,232,228,';
     hx.clearRect(0, 0, SW, SH);
-    hx.globalAlpha = S.strength;
+    hx.globalAlpha = hudA;
     hx.font = `800 11px ${getComputedStyle(root).getPropertyValue('--font-sans').trim() || 'sans-serif'}`; hx.textBaseline = 'middle';
     if ('letterSpacing' in hx) hx.letterSpacing = '1.5px';
     const F = FRAME;
@@ -434,18 +442,18 @@ export function createSandEngine(o) {
           if (!a.on) return;
           const near = scr.map((b, j) => ({ j, d: b.on && j !== i ? Math.hypot(a.x - b.x, a.y - b.y) : 1e9 })).sort((p, q) => p.d - q.d).slice(0, 2);
           near.forEach(n => { if (n.j > i && n.d < 1e8) {
-            hx.globalAlpha = S.strength * Math.max(0, 1 - Math.max(a.t.away, scr[n.j].t.away));
+            hx.globalAlpha = hudA * Math.max(0, 1 - Math.max(a.t.away, scr[n.j].t.away));
             hx.strokeStyle = ink + '0.5)'; hx.beginPath(); hx.moveTo(a.x, a.y); hx.lineTo(scr[n.j].x, scr[n.j].y); hx.stroke();
           } });
         });
-        hx.globalAlpha = S.strength;
+        hx.globalAlpha = hudA;
       }
       if (S.track) {
         scr.forEach((s, i) => {
           if (!s.on) return;
           const age = Math.max(0, (performance.now() - s.t.born) / 1000), enter = Math.min(1, age / 0.12);
           const bounce = 1 + Math.exp(-8 * age) * Math.cos(16 * age) * 0.24;
-          hx.save(); hx.globalAlpha = S.strength * enter * Math.max(0, 1 - s.t.away); hx.translate(s.x, s.y); hx.scale(bounce, bounce);
+          hx.save(); hx.globalAlpha = hudA * enter * Math.max(0, 1 - s.t.away); hx.translate(s.x, s.y); hx.scale(bounce, bounce);
           const b = 9; hx.strokeStyle = ink + '0.9)'; hx.lineWidth = 1.1; hx.beginPath();
           for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { hx.moveTo(sx * b, sy * (b - 4)); hx.lineTo(sx * b, sy * b); hx.lineTo(sx * (b - 4), sy * b); }
           hx.moveTo(-2.5, 0); hx.lineTo(2.5, 0); hx.moveTo(0, -2.5); hx.lineTo(0, 2.5); hx.stroke();
@@ -484,8 +492,9 @@ export function createSandEngine(o) {
     const mode = points.material;
     mode.blending = o.transparent || paperMix > 0.5 ? THREE.NormalBlending : THREE.AdditiveBlending;
     mode.uniforms.uWhite.value = paperMix;
-    baseAlpha = (0.27 + 0.38 * Math.max(paperMix, o.transparent ? 0.5 : 0)) * Math.sqrt(524288 / (N * LOD_KEEP[lod])) * S.strength;
+    baseAlpha = (0.27 + 0.38 * Math.max(paperMix, o.transparent ? 0.5 : 0)) * Math.sqrt(524288 / (N * LOD_KEEP[lod])) * S.strength * S.gain;
     mode.uniforms.uAlpha.value = baseAlpha;
+    mode.uniforms.uSize.value = baseSize * S.grainSize;
     const travelDuration = 0.35 + 1.6 * U.uHang.value;
     const traveling = U.uTravelTime.value - U.uTravelChange.value < travelDuration;
     const dt = real * (traveling ? TRAVEL_RATE : S.speed);
@@ -498,7 +507,8 @@ export function createSandEngine(o) {
     gpu.compute();
     const m = points.material.uniforms;
     m.tPos.value = gpu.getCurrentRenderTarget(posVar).texture;
-    const bth = U.uTime.value * BREATH_W; m.uBreath.value = (Math.sin(bth) + 0.089 * Math.sin(2.0 * bth)) / 1.0153;
+    const bth = U.uTime.value * BREATH_W; m.uBreath.value = (Math.sin(bth) + 0.089 * Math.sin(2.0 * bth)) / 1.0153 * (1 - S.flat);
+    m.uFlat.value = S.flat;
     if (rawDt > 1 / 40) slowFrames++; else slowFrames = 0;                    // a long frame, judged on the unclamped clock
     if (slowFrames > 45 && lod < LOD_KEEP.length - 1) {
       lod++; slowFrames = 0; points.geometry.setDrawRange(0, pointsNow()); paint(); meta();

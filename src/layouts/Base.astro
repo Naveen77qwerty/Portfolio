@@ -25,6 +25,11 @@ const { title, description = 'Developer portfolio', settings = true } = Astro.pr
     <!-- Read saved settings before first paint so the text intro never flashes. -->
     <script is:inline>
       (function () {
+        var nav = (performance.getEntriesByType('navigation')[0] || {}).type;
+        if (nav === 'reload' || location.pathname.startsWith('/projects/')) {
+          history.scrollRestoration = 'manual';
+          window.scrollTo(0, 0);
+        }
         var s = {};
         try { s = JSON.parse(localStorage.getItem('portfolio-settings') || '{}') || {}; } catch (e) {}
         var calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -59,7 +64,6 @@ const { title, description = 'Developer portfolio', settings = true } = Astro.pr
         // Loading screen (the mark writing itself): on every refresh and on arriving at the site, not when clicking
         // from page to page or going Back, and not with motion off. It lasts until the writing is done, holds the
         // finished mark for over a second, and waits for the page and its fonts (at most 6.5 s).
-        var nav = (performance.getEntriesByType('navigation')[0] || {}).type;
         var within = document.referrer.indexOf(location.origin + '/') === 0;
         var show = nav === 'reload' || (nav !== 'back_forward' && !within);
         window.__loaderDone = !(show && window.__settings.motion) ? Promise.resolve() : new Promise(function (resolve) {
