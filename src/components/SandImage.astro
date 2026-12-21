@@ -15,24 +15,26 @@ interface Props {
   align?: 'center' | 'right';
   phoneAlign?: 'center' | 'right';
   flush?: boolean;
+  originalOnFocus?: boolean;      // the grains resolve into the photograph while its section is active
   class?: string;
 }
-const { src, alt, background = false, phoneCrop, strength, align = 'center', phoneAlign, flush = false, class: cls = 'aspect-video w-full' } = Astro.props;
+const { src, alt, background = false, phoneCrop, strength, align = 'center', phoneAlign, flush = false, originalOnFocus = false, class: cls = 'aspect-video w-full' } = Astro.props;
 const place = 'pointer-events-none absolute inset-0';
 const sand = {
   'data-sand': '', 'data-src': src,
   'data-phone-crop': phoneCrop?.join(','), 'data-strength': strength, 'data-align': align,
   'data-phone-align': phoneAlign,
   'data-flush': flush ? '' : undefined,
+  'data-original-on-focus': originalOnFocus ? '' : undefined,
   ...(alt ? { role: 'img', 'aria-label': alt } : { 'aria-hidden': 'true' }),
 };
 ---
 
 {background ? (
-  <div {...sand} class={place}></div>
+  <div {...sand} class={place} />
 ) : (
   <div class:list={['relative', cls]}>
-    <div {...sand} class={place}></div>
+    <div {...sand} class={place} />
   </div>
 )}
 

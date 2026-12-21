@@ -61,6 +61,36 @@ async function start(marks: Mark[]) {
   const pictures = await Promise.all(wanted.map((w) => load(w.src, w.crop)));
 
   let active = marks[0];
+
+  /* The About picture answers its own title. Nothing is faded over the top of anything: the grains themselves
+     become the photograph. As the section lights up they stop drifting, flatten out of their depth, stop
+     straggling, and then grow and close up until they tile the frame and the cloud IS the picture; the rulers
+     and trackers withdraw from over it. Going out of focus runs the same thing backwards and they are sand
+     again. It is one number, `focus`: 0 is sand, 1 is the photograph. */
+  const focusSection = active.el.hasAttribute('data-original-on-focus') ? active.el.closest<HTMLElement>('#about') : null;
+  let focus = 0;
+  let baseDrift = 0, baseSplash = 0, baseHang = 0, baseDepth = 0;   // where the Settings page left the sand
+  const ease = (t: number) => t * t * (3 - 2 * t);
+  const span = (t: number, a: number, b: number) => ease(Math.min(1, Math.max(0, (t - a) / (b - a))));
+  const GAIN = 3.1, SIZE = 2.45;   // how much denser and larger a grain has to be drawn to close the picture up
+  const drawFocus = () => {
+    if (!focusSection) return;
+    const U = E.U, S = E.S;
+    const live = settings().motion;
+    // first the cloud stops moving: it comes out of depth and settles onto its home positions
+    const still = live ? span(focus, 0, 0.55) : (focus > 0.5 ? 1 : 0);
+    U.uDrift.value = baseDrift * (1 - still);
+    U.uSplash.value = baseSplash * (1 - 0.85 * still);
+    U.uHang.value = baseHang * (1 - 0.9 * still);
+    U.uDepth.value = baseDepth * (1 - still);
+    // then, over the whole run but mostly late, the grains grow and solidify until they close the picture up
+    const solid = live ? span(focus, 0.15, 1) : (focus > 0.5 ? 1 : 0);
+    S.gain = 1 + (GAIN - 1) * solid;
+    S.grainSize = 1 + (SIZE - 1) * solid;
+    // and the rulers get out of the way of a picture that is trying to be read as a picture
+    S.hud = 1 - span(focus, 0, 0.45);
+  };
+
   let frameHeight = active.el.getBoundingClientRect().height;
   let fromHeight = frameHeight, targetHeight = frameHeight, frameStarted = 0;
   const currentFrameHeight = () => {
@@ -171,10 +201,14 @@ async function start(marks: Mark[]) {
   /* every control on the Settings page, applied to the pictures here */
   const apply = () => {
     const a = settings().sand, S = E.S, U = E.U;
-    U.uDrift.value = a.drift / 100;
-    U.uSplash.value = a.splash / 100;
-    U.uHang.value = 0.15 + Math.pow(1 - a.gather / 100, 1.6) * 5.5;
-    U.uDepth.value = (a.depth / 100) * 0.75;
+    baseDrift = a.drift / 100;
+    baseSplash = a.splash / 100;
+    baseHang = 0.15 + Math.pow(1 - a.gather / 100, 1.6) * 5.5;
+    baseDepth = (a.depth / 100) * 0.75;
+    U.uDrift.value = baseDrift;
+    U.uSplash.value = baseSplash;
+    U.uHang.value = baseHang;
+    U.uDepth.value = baseDepth;
     U.uMelt.value = a.melt === 1 ? 1 : 0;
     S.speed = 0.1 * Math.pow(15, a.speed / 100);
     S.fade = 0.3 * Math.pow(0.02, a.trail / 100);
@@ -186,6 +220,7 @@ async function start(marks: Mark[]) {
     if (S.nTrack !== trackCount) { S.nTrack = trackCount; E.pickTrackers(); }
     E.setLine(a.line);
     E.setLightColour(a.lightCol);
+    drawFocus();              // a Settings change mid-transition lands without snapping the picture back
   };
   E.S.white = root.dataset.theme === 'light';
   apply();
@@ -202,6 +237,38 @@ async function start(marks: Mark[]) {
     if (started && best.pic !== E.S.pic) E.setPic(best.pic, true);   // the grains fly across into the next picture
   }
   let started = false;
+
+  /* Driving `focus` to wherever the section is now. Coming in is the slower half: the sand is given time to
+     settle before the photograph arrives, while a picture should let go of its grains briskly. The page's own
+     speed setting scales both. With motion turned off there is nothing to watch, so the two simply swap. */
+  let focusRaf = 0;
+  const settleFocus = () => {
+    if (!focusSection) return;
+    const want = () => (focusSection.hasAttribute('data-active') ? 1 : 0);
+    if (!settings().motion) {
+      focus = want();
+      drawFocus();
+      if (started) E.once(1 / 1000);
+      return;
+    }
+    if (focusRaf) return;                       // already on its way; it reads the section again each frame
+    let last = performance.now();
+    const step = () => {
+      focusRaf = 0;
+      const now = performance.now(), to = want();
+      const secs = to ? 1.8 : 1.0;      // grains need travel time to arrive; scattering needs none
+      const speed = (settings() as any).speed || 1;
+      focus = Math.min(1, Math.max(0, focus + ((now - last) / 1000) * (speed / secs) * (to ? 1 : -1)));
+      last = now;
+      drawFocus();
+      if (focus > 0 && focus < 1) focusRaf = requestAnimationFrame(step);
+    };
+    focusRaf = requestAnimationFrame(step);
+  };
+  if (focusSection) {
+    new MutationObserver(settleFocus).observe(focusSection, { attributes: true, attributeFilter: ['data-active'] });
+    settleFocus();
+  }
 
   // the canvas lets the pointer through to the page, so the grains are stirred from the window
   addEventListener('pointermove', (e) => E.pointerAt(e.clientX, e.clientY), { passive: true });
