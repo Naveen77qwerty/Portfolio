@@ -144,21 +144,28 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
     const rows = list.querySelectorAll<HTMLElement>('[data-row]');
     const x = gsap.quickTo(card, 'x', { duration: calm ? 0 : 0.6, ease: 'power3' });
     const y = gsap.quickTo(card, 'y', { duration: calm ? 0 : 0.6, ease: 'power3' });
+    let pointerX = -1, pointerY = -1;
+    const hide = () => gsap.to(card, { opacity: 0, scale: 0.92, duration: calm ? 0 : 0.25 });
     const place = (e: PointerEvent) => [e.clientX + 28, e.clientY - card.offsetHeight / 2] as const;
 
     list.addEventListener('pointerenter', (e) => {
+      pointerX = e.clientX;
+      pointerY = e.clientY;
       const [px, py] = place(e);
       gsap.set(card, { x: px, y: py });
       gsap.to(card, { opacity: 1, scale: 1, duration: calm ? 0 : 0.35, ease: 'power3.out' });
     });
     list.addEventListener('pointermove', (e) => {
+      pointerX = e.clientX;
+      pointerY = e.clientY;
       const [px, py] = place(e);
       x(px);
       y(py);
     });
-    list.addEventListener('pointerleave', () => {
-      gsap.to(card, { opacity: 0, scale: 0.92, duration: calm ? 0 : 0.25 });
-    });
+    list.addEventListener('pointerleave', hide);
+    addEventListener('scroll', () => {
+      if (pointerX < 0 || pointerY < 0 || !list.contains(document.elementFromPoint(pointerX, pointerY))) hide();
+    }, { passive: true });
     rows.forEach((row, i) => {
       row.addEventListener('pointerenter', () => {
         panes.forEach((p, j) => (p.style.opacity = j === i ? '1' : '0'));

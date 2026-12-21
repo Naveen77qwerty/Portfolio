@@ -13,13 +13,17 @@ interface Props {
                                                    // height, as fractions of the picture (top and height optional)
   strength?: number;             // 0..1, for a block with a lot of reading in it
   align?: 'center' | 'right';
+  phoneAlign?: 'center' | 'right';
+  flush?: boolean;
   class?: string;
 }
-const { src, alt, background = false, phoneCrop, strength, align = 'center', class: cls = 'aspect-video w-full' } = Astro.props;
+const { src, alt, background = false, phoneCrop, strength, align = 'center', phoneAlign, flush = false, class: cls = 'aspect-video w-full' } = Astro.props;
 const place = 'pointer-events-none absolute inset-0';
 const sand = {
   'data-sand': '', 'data-src': src,
   'data-phone-crop': phoneCrop?.join(','), 'data-strength': strength, 'data-align': align,
+  'data-phone-align': phoneAlign,
+  'data-flush': flush ? '' : undefined,
   ...(alt ? { role: 'img', 'aria-label': alt } : { 'aria-hidden': 'true' }),
 };
 ---

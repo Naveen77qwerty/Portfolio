@@ -73,8 +73,9 @@ async function start(marks: Mark[]) {
   };
   const frameOf = (w: number, h: number) => {
     const r = active.el.getBoundingClientRect();
-    const mx = Math.min(18, w * 0.04), my = Math.min(30, h * 0.1);
-    const left = r.left + (active.el.dataset.align === 'right' ? r.width * 0.35 : 0);
+    const mx = Math.min(18, w * 0.04), my = narrow && active.el.hasAttribute('data-flush') ? 0 : Math.min(30, h * 0.1);
+    const align = narrow ? active.el.dataset.phoneAlign || active.el.dataset.align : active.el.dataset.align;
+    const left = r.left + (align === 'right' ? r.width * 0.35 : 0);
     return { l: left + mx, r: r.right - mx, t: r.top + my, b: r.top + currentFrameHeight() - my };
   };
 
