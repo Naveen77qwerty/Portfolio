@@ -94,6 +94,7 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
   let ink = '233,232,228', mute = '123,122,118';
   let visible = false, started = false, armed = false, waiting = false, t0 = 0, last = 0, raf = 0, counter = 0;
   let px = -1e4, py = -1e4;
+  let frameLeft = 0, frameTop = 0;
   let summary = '', liveText = '', total = 0, hovering = false;
   let linked: number[] = []; // the grains that Links joins up
   let squares: { x: number; y: number; l: number }[] = [];
@@ -435,6 +436,8 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
   // spot just above the top of it (the grains pour down). They then fly to their squares.
   const scatter = () => {
     const r = canvas.getBoundingClientRect();
+    frameLeft = r.left;
+    frameTop = r.top;
     const w = innerWidth, h = innerHeight, out = 30, melt = settings.sand.melt === 1;
     for (let i = 0; i < n; i++) {
       const side = melt ? 0 : Math.floor(Math.random() * 4);
@@ -450,6 +453,17 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
 
   const step = (now: number) => {
     raf = 0;
+    const r = canvas.getBoundingClientRect();
+    const scrollDx = frameLeft - r.left, scrollDy = frameTop - r.top;
+    if (scrollDx || scrollDy) {
+      // Keep particles fixed on screen as the graph moves, then let them fly toward its current position.
+      for (let i = 0; i < n; i++) {
+        x[i] += scrollDx;
+        y[i] += scrollDy;
+      }
+      frameLeft = r.left;
+      frameTop = r.top;
+    }
     const dt = Math.min(0.033, (now - last) / 1000) * P.speed;
     last = now;
     const t = (now - t0) / 1000;
@@ -468,7 +482,6 @@ function start(root: HTMLElement, canvas: HTMLCanvasElement, live: HTMLElement) 
       y[i] += vy[i] * dt;
     }
 
-    const r = canvas.getBoundingClientRect();
     fxc!.clearRect(0, 0, innerWidth, innerHeight);
     paintMotion(fxc!, r.left, r.top, now / 1000, t, false);
     // The grains keep flying even if you scroll past the graph, until they have settled; only then does the loop stop
