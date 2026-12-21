@@ -120,7 +120,17 @@ async function start(marks: Mark[]) {
   /* The words keep their space: the sand and the rulers thin out under them. Where the lines of text sit on the
      page is measured now and then, because that costs the browser a fresh layout; the clearing itself is drawn
      again every single frame from those positions, so it travels with the words exactly as the page scrolls
-     instead of catching up with them a moment later. */
+     instead of catching up with them a moment later.
+
+     Only what the reader can actually see gets out of the way made for it. A great deal of this page has a box
+     with nothing painted in it: a word still sunk inside its reveal mask, a panel folding shut, the preview card
+     waiting invisibly for the pointer to reach the project list. A clearing over any of those is a dim patch in
+     open sand, which is the one thing this is meant not to do, so a line counts only where it is really drawn:
+     not faded out, not hidden, and only the part of it that its own clipping boxes still show.
+
+     Text also comes two ways. Most of it is laid on the page and simply scrolls; some of it (the header, that
+     same preview card once it appears) is pinned to the window and stays put while the page moves underneath.
+     Mixing the two is what makes a clearing drift away from the words it belongs to, so they are kept apart. */
   const SCALE = 6;                    // the clearing is soft, so a sixth of the page's size is detail enough
   const mask = document.createElement('canvas');
   const mg = mask.getContext('2d')!;
@@ -129,24 +139,59 @@ async function start(marks: Mark[]) {
   const canBlur = 'filter' in sg;     // one blur over the lot, rather than a soft shadow around each line
   type Line = { x: number; y: number; w: number; h: number };
   let lines: Line[] = [];       // down the page, so scrolling alone does not move them
-  let pinned: Line[] = [];      // the header rides with the window, so it is read fresh every frame
+  let pinned: Line[] = [];      // with the window: scrolling does not move these either, so both keep until something does
   let measuredAt = -1e9, moved = -1e9;
 
-  const read = (host: HTMLElement, pageY: boolean) => {
-    const out: Line[] = [];
+  /* What every box above a line does to it: how far its clipping boxes have closed in, and whether anything up
+     there pins the lot to the window. Worked out once per element per measurement, because a page of split
+     words shares the same handful of ancestors over and over. */
+  type Box = { l: number; t: number; r: number; b: number };
+  type Above = { clip: Box | null; pin: boolean };
+  const FAR = 1e7;
+  const above = new Map<Element, Above>();
+  const aboveOf = (el: Element): Above => {
+    const had = above.get(el);
+    if (had) return had;
+    const up: Above = el.parentElement ? aboveOf(el.parentElement) : { clip: null, pin: false };
+    const s = getComputedStyle(el);
+    let clip = up.clip;
+    if (s.overflowX !== 'visible' || s.overflowY !== 'visible') {
+      const r = el.getBoundingClientRect();
+      const own: Box = {
+        l: s.overflowX === 'visible' ? -FAR : r.left, r: s.overflowX === 'visible' ? FAR : r.right,
+        t: s.overflowY === 'visible' ? -FAR : r.top, b: s.overflowY === 'visible' ? FAR : r.bottom,
+      };
+      clip = clip ? { l: Math.max(clip.l, own.l), t: Math.max(clip.t, own.t), r: Math.min(clip.r, own.r), b: Math.min(clip.b, own.b) } : own;
+    }
+    const rec: Above = { clip, pin: up.pin || s.position === 'fixed' || s.position === 'sticky' };
+    above.set(el, rec);
+    return rec;
+  };
+  // faded out, hidden, or in a collapsed box: the browser answers for the whole chain above it in one go
+  const drawn = (el: Element) =>
+    el.checkVisibility?.({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true }) ?? true;
+
+  const measure = () => {
+    above.clear();
+    const page: Line[] = [], win: Line[] = [];
     const range = document.createRange();
-    const walk = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       if (!n.textContent!.trim()) continue;
-      if (n.parentElement!.closest('.sr-only, script, style, [hidden]')) continue;
+      const host = n.parentElement!;
+      if (host.closest('.sr-only, script, style, [hidden]') || !drawn(host)) continue;
+      const { clip, pin } = aboveOf(host);
       range.selectNodeContents(n);
-      for (const r of range.getClientRects()) if (r.width) out.push({ x: r.left, y: r.top + (pageY ? scrollY : 0), w: r.width, h: r.height });
+      for (const r of range.getClientRects()) {
+        const l = clip ? Math.max(r.left, clip.l) : r.left, t = clip ? Math.max(r.top, clip.t) : r.top;
+        const right = clip ? Math.min(r.right, clip.r) : r.right, b = clip ? Math.min(r.bottom, clip.b) : r.bottom;
+        if (right - l < 1 || b - t < 1) continue;     // clipped away to nothing: there is no word there to read
+        (pin ? win : page).push({ x: l, y: pin ? t : t + scrollY, w: right - l, h: b - t });
+      }
     }
-    return out;
+    lines = page;
+    pinned = win;
   };
-  const main = document.querySelector('main');
-  const header = document.querySelector('header');
-  const measure = () => { if (main) lines = read(main, true); };
 
   // anything that can move the words: while it is happening they are measured every frame, so the clearing
   // never arrives after them
@@ -187,7 +232,6 @@ async function start(marks: Mark[]) {
       const now = performance.now();
       if (now - moved < 400 || now - measuredAt > 400) { measuredAt = now; measure(); pick(); }
       E.reframe();
-      if (header) pinned = read(header, false);
       paintMask();
     },
   });
@@ -246,9 +290,9 @@ async function start(marks: Mark[]) {
   }
   let started = false;
 
-  /* Driving `focus` to wherever the section is now. Coming in is the slower half: the sand is given time to
-     settle before the photograph arrives, while a picture should let go of its grains briskly. The page's own
-     speed setting scales both. With motion turned off there is nothing to watch, so the two simply swap. */
+  /* Driving `focus` to wherever the section is now. Coming in is quick: the photograph is what the section is
+     for, so the grains are not made to be watched travelling, and a picture lets go of them briskly too. The
+     page's own speed setting scales both. With motion turned off there is nothing to watch, so the two swap. */
   let focusRaf = 0;
   const settleFocus = () => {
     if (!focusSection) return;
@@ -264,7 +308,7 @@ async function start(marks: Mark[]) {
     const step = () => {
       focusRaf = 0;
       const now = performance.now(), to = want();
-      const secs = to ? 1.8 : 1.0;      // grains need travel time to arrive; scattering needs none
+      const secs = to ? 0.9 : 1.0;      // arriving is the half worth hurrying: the photograph is the point
       const speed = (settings() as any).speed || 1;
       focus = Math.min(1, Math.max(0, focus + ((now - last) / 1000) * (speed / secs) * (to ? 1 : -1)));
       last = now;
