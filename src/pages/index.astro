@@ -55,13 +55,13 @@ const contacts = [
       </h1>
     </section>
 
-    <section id="about" class="relative py-16 text-center lg:text-left">
+    <section id="about" class="relative py-16 text-center lg:min-h-[27rem] lg:text-left">
       <h2 class="text-3xl font-medium leading-none tracking-tight text-mute sm:text-5xl" data-title>About Me</h2>
-      <SandImage src={aboutImage} alt="" class="mx-auto aspect-[4/3] w-full lg:absolute lg:left-[56%] lg:right-0 lg:top-1/2 lg:mx-0 lg:w-auto lg:-translate-y-1/2 lg:aspect-[1456/672]" phoneAlign="center" flush originalOnFocus />
-      <div class="lg:pr-[46%]">
+      <SandImage src={aboutImage} alt="" class="mx-auto aspect-[3/4] w-full max-w-[20rem] lg:absolute lg:right-0 lg:top-1/2 lg:mx-0 lg:h-[26rem] lg:w-[19.5rem] lg:max-w-none lg:-translate-y-1/2 lg:aspect-auto" phoneAlign="center" flush originalOnFocus />
+      <div class="lg:pr-[35%]">
         {profile.about.map((p) => <p class="mx-auto mt-0 max-w-2xl text-lg leading-relaxed lg:mx-0 lg:mt-6">{p}</p>)}
       </div>
-      <div class="mx-auto mt-10 max-w-3xl lg:mx-0 lg:max-w-none lg:pr-[46%]">
+      <div class="mx-auto mt-10 max-w-3xl lg:mx-0 lg:max-w-none lg:pr-[35%]">
         <div class="flex flex-wrap items-center justify-center gap-x-8 gap-y-3 lg:justify-start">
           <button
             type="button"
