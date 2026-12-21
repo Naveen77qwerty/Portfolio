@@ -216,8 +216,9 @@ const contacts = [
   // "Technologies" and "Certifications" fan their block in (and back out): rows one by one, their items after them. Only
   // one is open at a time: opening the other first folds the open one away, then fans the new one in.
   const panels = [...document.querySelectorAll<HTMLButtonElement>('[data-more-btn]')].map((btn) => {
-    const rows = [...document.getElementById(btn.getAttribute('aria-controls')!)!.querySelectorAll<HTMLElement>('[data-more]')];
-    return { btn, rows, items: rows.flatMap((r) => [...r.querySelectorAll('li, p')]) };
+    const box = document.getElementById(btn.getAttribute('aria-controls')!)!;
+    const rows = [...box.querySelectorAll<HTMLElement>('[data-more]')];
+    return { btn, box, rows, items: rows.flatMap((r) => [...r.querySelectorAll('li, p')]) };
   });
   const speedK = () => {
     const { motion, speed } = (window as any).__settings as { motion: boolean; speed: number };
@@ -225,24 +226,33 @@ const contacts = [
   };
   const isOpen = (p: (typeof panels)[number]) => p.btn.getAttribute('aria-expanded') === 'true';
 
+  /* The block does not appear at full height and shove everything down: it grows into place. The About
+     picture is centred in this section, so an instant change of height moves it in one jump; easing the
+     height means the words below and the picture beside both travel there instead. */
+  const settle = (p: (typeof panels)[number]) => { p.box.style.height = ''; p.box.style.overflow = ''; };
   const show = (p: (typeof panels)[number]) => {
     if (!isOpen(p)) return; // closed again while it was waiting for the other one to fold away
     const k = speedK();
-    gsap.killTweensOf([...p.rows, ...p.items]);
+    gsap.killTweensOf([p.box, ...p.rows, ...p.items]);
     p.rows.forEach((r) => (r.hidden = false));
+    p.box.style.overflow = 'hidden';
+    gsap.fromTo(p.box, { height: 0 }, { height: 'auto', duration: 0.55 * k, ease: 'power3.out', onComplete: () => settle(p) });
     gsap.fromTo(p.rows, { opacity: 0 }, { opacity: 1, duration: 0.4 * k, stagger: 0.1 * k, ease: 'power2.out' });
     gsap.fromTo(p.items, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.6 * k, stagger: 0.03 * k, delay: 0.1 * k, ease: 'power3.out' });
   };
   const hide = (p: (typeof panels)[number], done?: () => void) => {
     p.btn.setAttribute('aria-expanded', 'false');
     const k = speedK();
-    gsap.killTweensOf([...p.rows, ...p.items]);
-    gsap.to(p.rows, {
-      opacity: 0,
-      duration: 0.25 * k,
-      stagger: { each: 0.04 * k, from: 'end' },
+    gsap.killTweensOf([p.box, ...p.rows, ...p.items]);
+    p.box.style.overflow = 'hidden';
+    gsap.to(p.rows, { opacity: 0, duration: 0.25 * k, stagger: { each: 0.04 * k, from: 'end' } });
+    gsap.to(p.box, {
+      height: 0,
+      duration: 0.45 * k,
+      ease: 'power3.inOut',
       onComplete: () => {
         p.rows.forEach((r) => (r.hidden = true));
+        settle(p);
         done?.();
       },
     });
@@ -252,9 +262,11 @@ const contacts = [
     p.btn.addEventListener('click', () => {
       if (isOpen(p)) return hide(p);
       p.btn.setAttribute('aria-expanded', 'true'); // the chevron turns at once
+      // the one folding away and the one opening move together, so the section's height barely changes and the
+      // picture beside it stays where it is, instead of riding all the way down and back up
       const other = panels.find((o) => o !== p && isOpen(o));
-      if (other) hide(other, () => show(p));
-      else show(p);
+      if (other) hide(other);
+      show(p);
     }),
   );
 </script>

@@ -94,7 +94,7 @@ void main(){
 }`;
 const ptsVert = `
 uniform sampler2D tPos; uniform sampler2D tVel; uniform sampler2D tA; uniform sampler2D tB; uniform sampler2D tColor;
-uniform float uSize, uCamZ, uScan, uLightOn, uBreath; uniform vec3 uLightPos; uniform vec2 uScanO; uniform float uScanW;
+uniform float uSize, uCamZ, uScan, uLightOn, uBreath, uFlat; uniform vec3 uLightPos; uniform vec2 uScanO; uniform float uScanW;
 varying float vMove; varying float vWake;
 attribute vec2 ref;
 varying float vA; varying float vShade; varying float vScan; varying vec3 vColor;
@@ -108,7 +108,9 @@ void main(){
   vec4 mv = modelViewMatrix * vec4(bp, 1.0);
   gl_Position = projectionMatrix * mv;
   float fade = 1.0 - smoothstep(0.5, 1.0, P.w);
-  vA = (0.2 + 0.8 * A.w) * fade * (1.0 + min(sp * 0.2, 0.7)) * (0.85 + 0.3 * B.z);
+  float aBase = (0.2 + 0.8 * A.w) * fade * (1.0 + min(sp * 0.2, 0.7)) * (0.85 + 0.3 * B.z);
+  // a cloud that is being read as a picture wants none of that weighting: each grain, its own colour, full strength
+  vA = mix(aBase, fade, uFlat);
   vec3 n = normalize(vec3(B.xy, 1.0));
   vec3 L = normalize(uLightPos - bp);
   vShade = uLightOn * pow(max(dot(n, L), 0.0), 1.6);
@@ -214,7 +216,7 @@ export function createSandEngine(o) {
     /* How solidly the cloud is drawn, apart from how strong it is. At 1 the grains are the airy haze the Settings
        page shows; raised together they close up until the picture itself is what the grains are, which is what a
        picture coming into focus on the page does. `hud` fades the rulers and trackers out from over it. */
-    gain: 1, grainSize: 1, hud: 1 };
+    gain: 1, grainSize: 1, hud: 1, flat: 0 };
   const U = {
     tA: { value: null }, uTime: { value: 0 }, uDt: { value: 1 / 60 }, uTravelTime: { value: 0 }, uTravelChange: { value: 0 }, uHang: { value: 2 }, uMelt: { value: 0 },
     uSplash: { value: 0.7 }, uDrift: { value: 0.8 }, uDepth: { value: 0.6 }, uMouseOn: { value: 0 }, uKick: { value: 0 },
@@ -298,7 +300,7 @@ export function createSandEngine(o) {
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
     geo.setAttribute('ref', new THREE.BufferAttribute(ref, 2));
     const mat = new THREE.ShaderMaterial({ vertexShader: ptsVert, fragmentShader: ptsFrag, transparent: true, depthWrite: false, depthTest: false,
-      uniforms: { tPos: { value: null }, tVel: { value: null }, tA: U.tA, tB: { value: null }, tColor: { value: null }, uSize: { value: 1 }, uCamZ: { value: 4 }, uScan: { value: 99 }, uBreath: { value: 0 },
+      uniforms: { tPos: { value: null }, tVel: { value: null }, tA: U.tA, tB: { value: null }, tColor: { value: null }, uSize: { value: 1 }, uCamZ: { value: 4 }, uScan: { value: 99 }, uBreath: { value: 0 }, uFlat: { value: 0 },
         uLightOn: { value: 0 }, uWhite: { value: 0 }, uColorImage: { value: 0 }, uTrail: { value: 0 }, uTrailGain: { value: 0.6 }, uScanO: { value: new THREE.Vector2() }, uScanW: { value: 60 }, uLightPos: { value: new THREE.Vector3(0, 0, 1) }, uColor: { value: new THREE.Color() }, uLight: { value: new THREE.Color() }, uAlpha: { value: 0.3 },
         uPremul: { value: o.transparent ? 1 : 0 }, uMaskOn: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uMask: { value: null } } });
     points = new THREE.Points(geo, mat); points.frustumCulled = false; scene.add(points);
@@ -505,7 +507,8 @@ export function createSandEngine(o) {
     gpu.compute();
     const m = points.material.uniforms;
     m.tPos.value = gpu.getCurrentRenderTarget(posVar).texture;
-    const bth = U.uTime.value * BREATH_W; m.uBreath.value = (Math.sin(bth) + 0.089 * Math.sin(2.0 * bth)) / 1.0153;
+    const bth = U.uTime.value * BREATH_W; m.uBreath.value = (Math.sin(bth) + 0.089 * Math.sin(2.0 * bth)) / 1.0153 * (1 - S.flat);
+    m.uFlat.value = S.flat;
     if (rawDt > 1 / 40) slowFrames++; else slowFrames = 0;                    // a long frame, judged on the unclamped clock
     if (slowFrames > 45 && lod < LOD_KEEP.length - 1) {
       lod++; slowFrames = 0; points.geometry.setDrawRange(0, pointsNow()); paint(); meta();

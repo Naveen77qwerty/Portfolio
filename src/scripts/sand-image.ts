@@ -72,7 +72,11 @@ async function start(marks: Mark[]) {
   let baseDrift = 0, baseSplash = 0, baseHang = 0, baseDepth = 0;   // where the Settings page left the sand
   const ease = (t: number) => t * t * (3 - 2 * t);
   const span = (t: number, a: number, b: number) => ease(Math.min(1, Math.max(0, (t - a) / (b - a))));
-  const GAIN = 3.1, SIZE = 2.45;   // how much denser and larger a grain has to be drawn to close the picture up
+  /* There are 524,288 grains and, at this screen's pixel ratio, about 131,000 pixels in the frame: four grains
+     to a pixel. So a grain drawn large is what blurs the picture, not what sharpens it. These are sized just
+     past one pixel, enough to close the gaps the weighted sampling leaves and no more, and `flat` then has each
+     one paint its own true colour at full strength instead of the weighted haze the Settings page wants. */
+  const GAIN = 1.7, SIZE = 1.45;
   const drawFocus = () => {
     if (!focusSection) return;
     const U = E.U, S = E.S;
@@ -87,6 +91,7 @@ async function start(marks: Mark[]) {
     const solid = live ? span(focus, 0.15, 1) : (focus > 0.5 ? 1 : 0);
     S.gain = 1 + (GAIN - 1) * solid;
     S.grainSize = 1 + (SIZE - 1) * solid;
+    S.flat = solid;
     // and the rulers get out of the way of a picture that is trying to be read as a picture
     S.hud = 1 - span(focus, 0, 0.45);
   };
