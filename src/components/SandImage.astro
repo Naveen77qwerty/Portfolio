@@ -3,12 +3,15 @@
 // Settings page). Use this for any picture added to the site, in place of <img>.
 //   <SandImage src="/assets/x.png" alt="What it shows" />           in the flow of the page, 16:9 unless `class` says
 //   <SandImage src="/assets/x.png" alt="..." background />          behind the words of the block it is put in
+//   <SandImage srcs={[...]} alt="..." cover />                      one of the lot each load, filling the whole block
 // A background picture takes no room; its block needs `relative`. There is one cloud of sand per page: it moves to
 // whichever of these blocks is most on screen, and flies across into that block's picture.
 interface Props {
-  src: string;
+  src?: string;
+  srcs?: string[];               // a folder's worth of pictures: one of them, at random, each time the page loads
   alt: string;                   // '' for a picture that is only decoration
   background?: boolean;
+  cover?: boolean;               // fill the whole block, cropping what does not fit, at any shape of screen
   phoneCrop?: [number, number, number?, number?];  // on a narrow screen show only this slice: left, width, top and
                                                    // height, as fractions of the picture (top and height optional)
   strength?: number;             // 0..1, for a block with a lot of reading in it
@@ -18,10 +21,14 @@ interface Props {
   originalOnFocus?: boolean;      // the grains resolve into the photograph while its section is active
   class?: string;
 }
-const { src, alt, background = false, phoneCrop, strength, align = 'center', phoneAlign, flush = false, originalOnFocus = false, class: cls = 'aspect-video w-full' } = Astro.props;
+const { src, srcs, alt, background = false, cover = false, phoneCrop, strength, align = 'center', phoneAlign, flush = false, originalOnFocus = false, class: cls = 'aspect-video w-full' } = Astro.props;
+const list = srcs?.length ? srcs : src ? [src] : [];
+if (!list.length) throw new Error('SandImage needs src or a non-empty srcs');
 const place = 'pointer-events-none absolute inset-0';
 const sand = {
-  'data-sand': '', 'data-src': src,
+  'data-sand': '', 'data-src': list[0],
+  'data-srcs': list.length > 1 ? list.join('|') : undefined,
+  'data-cover': cover ? '' : undefined,
   'data-phone-crop': phoneCrop?.join(','), 'data-strength': strength, 'data-align': align,
   'data-phone-align': phoneAlign,
   'data-flush': flush ? '' : undefined,

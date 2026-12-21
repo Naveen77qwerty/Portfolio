@@ -137,7 +137,7 @@ void main(){
 }`;
 
 /* ---------- weighing: a picture becomes N grains, with a guessed depth and its slope ---------- */
-function weigh(src, flip, N) {
+function weigh(src, flip, N, even) {
   const sc = Math.min(1, 520 / Math.max(src.width, src.height));
   const w = Math.max(4, Math.round(src.width * sc)), h = Math.max(4, Math.round(src.height * sc));
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -153,7 +153,12 @@ function weigh(src, flip, N) {
   const ink = ws > 0 && mean / ws > 0.55;           // dark ink on light paper
   const inv = ink !== flip;
   const T = new Float32Array(n), Wt = new Float32Array(n);
-  for (let i = 0; i < n; i++) { const v = (inv ? 1 - L[i] : L[i]) * Al[i]; T[i] = v; Wt[i] = v < 0.035 ? 0 : Math.pow(v, 1.2); }
+  /* Where the grains go. Normally they crowd into the bright half of the tones and leave the paper to be the
+     dark half: that is what makes a cloud read as a picture, but it also means the paper is half the picture,
+     so the picture changes when the paper does. A picture that has to keep its own colours (`even`) cannot
+     borrow the paper like that — the grains spread over every pixel alike, each paints the colour it was
+     sampled with, and the photograph is the same photograph on black paper or bone. */
+  for (let i = 0; i < n; i++) { const v = (inv ? 1 - L[i] : L[i]) * Al[i]; T[i] = v; Wt[i] = even ? Al[i] : v < 0.035 ? 0 : Math.pow(v, 1.2); }
   /* depth: a soft dome under every bright area, plus the fine tone */
   const g = document.createElement('canvas'); g.width = w; g.height = h; const gx = g.getContext('2d', { willReadFrequently: true });
   const id = gx.createImageData(w, h); for (let i = 0; i < n; i++) { const v = Math.round(T[i] * 255); id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255; }
@@ -205,13 +210,18 @@ const PAPER_DARK = raw(0x050506), PAPER_LIGHT = raw(0xf2f1ed);
  *   transparent        no paper: the page shows through, and the grains are drawn premultiplied
  *   height             rows of the grain texture: 512 is 524,288 grains, 256 is half that
  *   maskOf()           a canvas, the size of the drawing buffer, white where words must stay legible
+ *   cover              fill the box and spill over its edges, instead of fitting the whole picture inside it
+ *   trueColour         the picture keeps its own colours whatever the page's colour settings say
  *   onMeta, onFail, onPicked
  */
 export function createSandEngine(o) {
   const root = document.documentElement;
   const W = 1024;
   let H = o.height || 512, N = W * H;
-  const S = { pic: 0, white: root.dataset.theme === 'light', trueWhite: false, melt: 0, light: false, lightCol: LIGHTS[0][1],
+  /* trueColour: this cloud is the photograph's own colours and nothing else. The paper may turn from black to
+     bone and the lamp may be lit, and the grains still carry the colour they were sampled with, weighed from the
+     same tones every time. A picture asked for by its own colours should not be re-coloured by a page setting. */
+  const S = { pic: 0, white: root.dataset.theme === 'light', trueWhite: false, trueColour: !!o.trueColour, melt: 0, light: false, lightCol: LIGHTS[0][1],
     track: true, links: true, scan: false, trails: false, marks: true, guide: true, nTrack: 11, speed: 1, fade: 0.052, strength: 1,
     /* How solidly the cloud is drawn, apart from how strong it is. At 1 the grains are the airy haze the Settings
        page shows; raised together they close up until the picture itself is what the grains are, which is what a
@@ -254,11 +264,11 @@ export function createSandEngine(o) {
   const fadeMat = new THREE.ShaderMaterial({ vertexShader: quadV, fragmentShader: `uniform vec3 uBg; uniform float uFade; void main(){ gl_FragColor = vec4(uBg, uFade); }`,
     uniforms: { uBg: { value: new THREE.Vector3(0, 0, 0) }, uFade: { value: 1 } }, transparent: true, depthTest: false, depthWrite: false });
   const trailRT = new THREE.WebGLRenderTarget(4, 4, { type: renderer.extensions.has('EXT_float_blend') ? THREE.FloatType : THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-  const blitMat = new THREE.ShaderMaterial({ vertexShader: quadV, fragmentShader: `uniform sampler2D tMap; uniform vec3 uBg; uniform float uWhite, uClear; varying vec2 vUv;
+  const blitMat = new THREE.ShaderMaterial({ vertexShader: quadV, fragmentShader: `uniform sampler2D tMap; uniform vec3 uBg; uniform float uWhite, uClear, uOwn; varying vec2 vUv;
     void main(){ vec3 t = texture2D(tMap, vUv).rgb;
-      if (uClear > 0.5) { float a = clamp(max(max(t.r, t.g), t.b), 0.0, 1.0); gl_FragColor = vec4(mix(t, vec3(0.0), uWhite) * step(0.001, a), a); return; }
+      if (uClear > 0.5) { float a = clamp(max(max(t.r, t.g), t.b), 0.0, 1.0); gl_FragColor = vec4(mix(t, vec3(0.0), uWhite * (1.0 - uOwn)) * step(0.001, a), a); return; }
       gl_FragColor = vec4(clamp(mix(uBg + t, uBg - t, uWhite), 0.0, 1.0), 1.0); }`,
-    uniforms: { tMap: { value: trailRT.texture }, uBg: { value: new THREE.Vector3(5 / 255, 5 / 255, 6 / 255) }, uWhite: { value: 0 }, uClear: { value: o.transparent ? 1 : 0 } },
+    uniforms: { tMap: { value: trailRT.texture }, uBg: { value: new THREE.Vector3(5 / 255, 5 / 255, 6 / 255) }, uWhite: { value: 0 }, uClear: { value: o.transparent ? 1 : 0 }, uOwn: { value: o.trueColour ? 1 : 0 } },
     transparent: !!o.transparent, depthTest: false, depthWrite: false });
   for (const [sc, mt] of [[fadeScene, fadeMat], [blitScene, blitMat]]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mt); q.frustumCulled = false; sc.add(q); }
   // snapPaper: start on the paper the page is already using, instead of fading to it from black
@@ -272,8 +282,8 @@ export function createSandEngine(o) {
 
   function weighAll() {
     packs.forEach(p => { p.tA.dispose(); p.tB.dispose(); p.tColor.dispose(); });
-    const flip = S.white && S.trueWhite;
-    packs = pictures.map(src => { const w = weigh(src, flip, N); return { A: w.A, tA: makeTex(w.A), tB: makeTex(w.B), tColor: makeColorTex(w.C), colorImage: w.colorImage }; });
+    const flip = S.white && S.trueWhite && !S.trueColour;
+    packs = pictures.map(src => { const w = weigh(src, flip, N, S.trueColour); return { A: w.A, tA: makeTex(w.A), tB: makeTex(w.B), tColor: makeColorTex(w.C), colorImage: w.colorImage }; });
     S.pic = Math.max(0, Math.min(S.pic, packs.length - 1));
   }
 
@@ -308,7 +318,7 @@ export function createSandEngine(o) {
 
   function setPic(i, travel) {
     S.pic = i; U.tA.value = packs[i].tA; points.material.uniforms.tB.value = packs[i].tB; points.material.uniforms.tColor.value = packs[i].tColor;
-    points.material.uniforms.uColorImage.value = packs[i].colorImage ? 1 : 0;
+    points.material.uniforms.uColorImage.value = S.trueColour || packs[i].colorImage ? 1 : 0;
     if (travel) U.uTravelChange.value = U.uTravelTime.value;
     pickTrackers(); o.onPicked && o.onPicked(i); meta(); size();
   }
@@ -368,7 +378,9 @@ export function createSandEngine(o) {
     const mx = Math.min(18, w * 0.04), my = Math.min(30, h * 0.1);       // room for the corner crosses and the labels
     FRAME = (o.frameOf && o.frameOf(w, h)) || { l: mx, r: w - mx, t: my, b: h - my };
     const fw = Math.max(30, FRAME.r - FRAME.l), fh = Math.max(30, FRAME.b - FRAME.t);
-    camera.position.setLength(Math.max(e.Y * 1.1 * h / (fh * t), e.X * 1.08 * h / (fw * t)));   // the picture fits inside the box
+    // `cover`: the box is filled edge to edge and whatever does not fit falls outside it, the way a background
+    // photograph fills its section at any shape of screen; otherwise the picture is fitted inside the box
+    camera.position.setLength(Math[o.cover ? 'min' : 'max'](e.Y * 1.1 * h / (fh * t), e.X * 1.08 * h / (fw * t)));
     const cx = (FRAME.l + FRAME.r) / 2, cy = (FRAME.t + FRAME.b) / 2;    // a box off the middle of the canvas tilts the lens instead of
     if (Math.abs(cx - w / 2) > 0.5 || Math.abs(cy - h / 2) > 0.5) camera.setViewOffset(w, h, w / 2 - cx, h / 2 - cy, w, h);
     else camera.clearViewOffset();                                       // cropping it, so grains still swarm in from outside the box
@@ -524,7 +536,7 @@ export function createSandEngine(o) {
       m.uScan.value = scanOn ? scanZ : 99;
       m.uScanW.value = 1 / Math.max(0.005, 0.016 * U.uDepth.value / 0.6);  // thin contours, scaled with the depth
     } else { m.uScan.value = 99; scanOn = false; }
-    m.uLightOn.value += ((S.light ? 1 : 0) - m.uLightOn.value) * 0.08;
+    m.uLightOn.value += ((S.light && !S.trueColour ? 1 : 0) - m.uLightOn.value) * 0.08;
     lightAng += dt * 0.4;
     if (U.uMouseOn.value > 0.5) m.uLightPos.value.set(U.uMouse.value.x, U.uMouse.value.y, 0.9);
     else m.uLightPos.value.set(Math.cos(lightAng) * 1.4, Math.sin(lightAng * 0.7) * 0.9, 0.9);

@@ -11,9 +11,15 @@ type Crop = [number, number, number?, number?];
 type Mark = { el: HTMLElement; key: string; src: string; crop: Crop | null; strength: number; pic: number };
 
 const settings = () => (window as any).__settings as { motion: boolean; sand: Record<string, any> };
+// A block can be given a whole folder of pictures. Which one it is, is decided here, once, as the page loads:
+// come back to the page and the sand settles into a different one.
+const pickSrc = (el: HTMLElement) => {
+  const all = el.dataset.srcs?.split('|').filter(Boolean);
+  return all?.length ? all[Math.floor(Math.random() * all.length)] : el.dataset.src!;
+};
 const marks: Mark[] = [...document.querySelectorAll<HTMLElement>('[data-sand]')].map((el) => {
   const crop = el.dataset.phoneCrop ? (el.dataset.phoneCrop.split(',').map(Number) as Crop) : null;
-  return { el, key: '', src: el.dataset.src!, crop, strength: Number(el.dataset.strength || 1), pic: 0 };
+  return { el, key: '', src: pickSrc(el), crop, strength: Number(el.dataset.strength || 1), pic: 0 };
 });
 
 // how much of the screen this block fills: the picture goes to whichever block is winning
@@ -110,7 +116,7 @@ async function start(marks: Mark[]) {
     const r = active.el.getBoundingClientRect();
     // `flush` means the picture is given its block exactly, with no margin bled off it: the block has already
     // been shaped to the picture, so an inset here only shrinks it and throws grains away
-    const tight = active.el.hasAttribute('data-flush');
+    const tight = active.el.hasAttribute('data-flush') || active.el.hasAttribute('data-cover');
     const mx = tight ? 0 : Math.min(18, w * 0.04), my = tight ? 0 : Math.min(30, h * 0.1);
     const align = narrow ? active.el.dataset.phoneAlign || active.el.dataset.align : active.el.dataset.align;
     const left = r.left + (align === 'right' ? r.width * 0.35 : 0);
@@ -225,6 +231,10 @@ async function start(marks: Mark[]) {
 
   const E = createSandEngine({
     canvas: gl, hud, host: layer, interactive: turnable, orbitOn: document.body, sway: false, snapPaper: true, transparent: true,
+    // a picture told to cover its block fills it at any shape of screen; and the one that resolves into the
+    // photograph keeps the colours it was taken with, whatever the page's theme and colour controls say
+    cover: active.el.hasAttribute('data-cover'),
+    trueColour: active.el.hasAttribute('data-original-on-focus'),
     frameOf,
     height: narrow ? 256 : 512,   // 524,288 grains; half of that on a phone
     maskOf: () => mask,

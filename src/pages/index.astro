@@ -5,11 +5,18 @@ import { profile } from '../data/profile.js';
 import SandImage from '../components/SandImage.astro';
 import Header from '../components/Header.astro';
 import ProjectIndex from '../components/ProjectIndex.astro';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 
 // The home page shows the first six projects; /projects/ has all of them.
 const shown = homeProjects;
 
-const titleImage = '/assets/Header_image.png';
+/* Every picture in public/assets/header/ is a header picture: the page ships the list and the browser takes one
+   of them at random each time it loads, so adding a file to that folder is all it takes to put it in the rotation. */
+const titleImages = readdirSync(join(process.cwd(), 'public/assets/header'))
+  .filter((f) => /\.(png|jpe?g|webp|avif|gif)$/i.test(f))
+  .sort()
+  .map((f) => `/assets/header/${f}`);
 const aboutImage = '/assets/About_me_image.jpg';
 
 // Contact links, each with a small icon (drawn in the text colour). Missing ones are skipped.
@@ -47,7 +54,7 @@ const contacts = [
 
   <main class="px-7">
     <section id="hero" class="relative flex min-h-dvh flex-col justify-end pb-16">
-      <SandImage src={titleImage} alt="Two hands holding a cat's cradle of string." background />
+      <SandImage srcs={titleImages} alt="" background cover />
       <p class="label text-mute">{profile.role}</p>
       <h1 class="mt-4 max-w-3xl text-4xl font-medium leading-tight sm:text-6xl">
         <span class="block" data-type>{profile.greeting}</span>
