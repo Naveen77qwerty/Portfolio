@@ -1,0 +1,259 @@
+/* Every picture on the site, drawn as sand by the same engine as the Settings page (src/scripts/sand-engine.js),
+   so every control there changes the pictures here too.
+
+   One cloud for the whole page. The canvas is fixed behind the words, and the picture sits in the block that is
+   most on screen: scroll from one block to the next and the grains fly across and settle into the next picture,
+   which is what changing picture does on the Settings page. Where words are, the grains and the rulers give way,
+   so nothing on the page gets harder to read. */
+import { createSandEngine } from './sand-engine.js';
+
+type Crop = [number, number, number?, number?];
+type Mark = { el: HTMLElement; key: string; src: string; crop: Crop | null; strength: number; pic: number };
+
+const settings = () => (window as any).__settings as { motion: boolean; sand: Record<string, any> };
+const marks: Mark[] = [...document.querySelectorAll<HTMLElement>('[data-sand]')].map((el) => {
+  const crop = el.dataset.phoneCrop ? (el.dataset.phoneCrop.split(',').map(Number) as Crop) : null;
+  return { el, key: '', src: el.dataset.src!, crop, strength: Number(el.dataset.strength || 1), pic: 0 };
+});
+
+// how much of the screen this block fills: the picture goes to whichever block is winning
+const onScreen = (el: HTMLElement) => {
+  const r = el.getBoundingClientRect();
+  return Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) * (r.width > 0 ? 1 : 0);
+};
+
+async function load(src: string, crop: Crop | null) {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  if (!crop) return img;
+  const [x, w, y = 0, h = 1] = crop;
+  const sx = Math.round(img.naturalWidth * x), sw = Math.max(4, Math.round(img.naturalWidth * w));
+  const sy = Math.round(img.naturalHeight * y), sh = Math.max(4, Math.round(img.naturalHeight * h));
+  const c = document.createElement('canvas');
+  c.width = sw; c.height = sh;
+  c.getContext('2d')!.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+  return c;
+}
+
+async function start(marks: Mark[]) {
+  const root = document.documentElement;
+  const narrow = innerWidth < 700;
+
+  // turning the picture by hand is for a mouse: on a touch screen a drag is the page scrolling
+  const turnable = matchMedia('(pointer: fine)').matches;
+
+  const layer = document.createElement('div');
+  layer.setAttribute('aria-hidden', 'true');
+  layer.style.cssText = 'position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden';
+  const gl = document.createElement('canvas'), hud = document.createElement('canvas');
+  for (const c of [gl, hud]) { c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'; layer.append(c); }
+  document.body.prepend(layer);
+
+  // two blocks showing the same picture are the same picture: it is weighed once, and no grain travels between them
+  const wanted: { src: string; crop: Crop | null }[] = [];
+  for (const m of marks) {
+    m.key = `${m.src}|${narrow && m.crop ? m.crop.join(',') : ''}`;
+    let i = wanted.findIndex((w, j) => `${w.src}|${narrow && w.crop ? w.crop.join(',') : ''}` === m.key);
+    if (i < 0) { i = wanted.length; wanted.push({ src: m.src, crop: narrow ? m.crop : null }); }
+    m.pic = i;
+  }
+  const pictures = await Promise.all(wanted.map((w) => load(w.src, w.crop)));
+
+  let active = marks[0];
+  let frameHeight = active.el.getBoundingClientRect().height;
+  let fromHeight = frameHeight, targetHeight = frameHeight, frameStarted = 0;
+  const currentFrameHeight = () => {
+    if (!frameStarted) return frameHeight;
+    const t = Math.min(1, (performance.now() - frameStarted) / 220);
+    const eased = 1 - (1 - t) ** 3;
+    frameHeight = fromHeight + (targetHeight - fromHeight) * eased;
+    if (t === 1) frameStarted = 0;
+    return frameHeight;
+  };
+  const frameOf = (w: number, h: number) => {
+    const r = active.el.getBoundingClientRect();
+    const mx = Math.min(18, w * 0.04), my = Math.min(30, h * 0.1);
+    const left = r.left + (active.el.dataset.align === 'right' ? r.width * 0.35 : 0);
+    return { l: left + mx, r: r.right - mx, t: r.top + my, b: r.top + currentFrameHeight() - my };
+  };
+
+  /* The words keep their space: the sand and the rulers thin out under them. Where the lines of text sit on the
+     page is measured now and then, because that costs the browser a fresh layout; the clearing itself is drawn
+     again every single frame from those positions, so it travels with the words exactly as the page scrolls
+     instead of catching up with them a moment later. */
+  const SCALE = 6;                    // the clearing is soft, so a sixth of the page's size is detail enough
+  const mask = document.createElement('canvas');
+  const mg = mask.getContext('2d')!;
+  const sheet = document.createElement('canvas');
+  const sg = sheet.getContext('2d')!;
+  const canBlur = 'filter' in sg;     // one blur over the lot, rather than a soft shadow around each line
+  type Line = { x: number; y: number; w: number; h: number };
+  let lines: Line[] = [];       // down the page, so scrolling alone does not move them
+  let pinned: Line[] = [];      // the header rides with the window, so it is read fresh every frame
+  let measuredAt = -1e9, moved = -1e9;
+
+  const read = (host: HTMLElement, pageY: boolean) => {
+    const out: Line[] = [];
+    const range = document.createRange();
+    const walk = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (!n.textContent!.trim()) continue;
+      if (n.parentElement!.closest('.sr-only, script, style, [hidden]')) continue;
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects()) if (r.width) out.push({ x: r.left, y: r.top + (pageY ? scrollY : 0), w: r.width, h: r.height });
+    }
+    return out;
+  };
+  const main = document.querySelector('main');
+  const header = document.querySelector('header');
+  const measure = () => { if (main) lines = read(main, true); };
+
+  // anything that can move the words: while it is happening they are measured every frame, so the clearing
+  // never arrives after them
+  const stir = () => { moved = performance.now(); };
+  addEventListener('resize', stir);
+  new MutationObserver(stir).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+  document.fonts?.ready.then(stir);
+
+  const paintMask = () => {
+    const w = Math.max(1, Math.ceil(innerWidth / SCALE)), h = Math.max(1, Math.ceil(innerHeight / SCALE));
+    if (mask.width !== w || mask.height !== h) { mask.width = sheet.width = w; mask.height = sheet.height = h; }
+    sg.clearRect(0, 0, w, h);
+    sg.fillStyle = '#fff';
+    const put = (l: Line, top: number) => {
+      if (top + l.h < -40 || top > innerHeight + 40) return;
+      const x = (l.x - 7) / SCALE, y = (top - 5) / SCALE, lw = (l.w + 14) / SCALE, lh = (l.h + 10) / SCALE;
+      sg.beginPath();
+      sg.roundRect(x, y, lw, lh, Math.min(lw, lh) / 2);
+      sg.fill();
+    };
+    for (const l of lines) put(l, l.y - scrollY);
+    for (const l of pinned) put(l, l.y);
+    mg.clearRect(0, 0, w, h);
+    mg.globalAlpha = 0.8;             // not all the way: a little of the picture still shows through the words
+    // the blur alone would wash a line of text away to nothing, so the halo is laid down first and the lines
+    // themselves go on top of it
+    if (canBlur) { mg.filter = `blur(${48 / SCALE}px)`; mg.drawImage(sheet, 0, 0); mg.filter = 'none'; }
+    mg.drawImage(sheet, 0, 0);
+    mg.globalAlpha = 1;
+  };
+
+  const E = createSandEngine({
+    canvas: gl, hud, host: layer, interactive: turnable, orbitOn: document.body, sway: false, snapPaper: true, transparent: true,
+    frameOf,
+    height: narrow ? 256 : 512,   // 524,288 grains; half of that on a phone
+    maskOf: () => mask,
+    beforeFrame: () => {
+      const now = performance.now();
+      if (now - moved < 400 || now - measuredAt > 400) { measuredAt = now; measure(); pick(); }
+      E.reframe();
+      if (header) pinned = read(header, false);
+      paintMask();
+    },
+  });
+
+  new ResizeObserver(([entry]) => {
+    fromHeight = currentFrameHeight();
+    targetHeight = entry.target.getBoundingClientRect().height;
+    frameStarted = performance.now();
+    if (!settings().motion) {
+      const redrawFrame = () => {
+        E.reframe();
+        E.once(1 / 60);
+        if (frameStarted) requestAnimationFrame(redrawFrame);
+      };
+      requestAnimationFrame(redrawFrame);
+    }
+  }).observe(active.el);
+
+  /* every control on the Settings page, applied to the pictures here */
+  const apply = () => {
+    const a = settings().sand, S = E.S, U = E.U;
+    U.uDrift.value = a.drift / 100;
+    U.uSplash.value = a.splash / 100;
+    U.uHang.value = 0.15 + Math.pow(1 - a.gather / 100, 1.6) * 5.5;
+    U.uDepth.value = (a.depth / 100) * 0.75;
+    U.uMelt.value = a.melt === 1 ? 1 : 0;
+    S.speed = 0.1 * Math.pow(15, a.speed / 100);
+    S.fade = 0.3 * Math.pow(0.02, a.trail / 100);
+    S.trails = document.documentElement.clientWidth >= 1280 && !!a.trails; S.light = !!a.light; S.lightCol = a.lightCol;
+    S.track = !!a.track; S.links = !!a.links; S.scan = !!a.scan; S.marks = !!a.marks; S.guide = !!a.guide;
+    S.trueWhite = !!a.trueWhite;
+    S.marks = false; S.guide = false;   // no grid and no drift line on the page itself, whatever Settings says
+    const trackCount = document.documentElement.clientWidth >= 1280 ? a.nTrack : 11;
+    if (S.nTrack !== trackCount) { S.nTrack = trackCount; E.pickTrackers(); }
+    E.setLine(a.line);
+    E.setLightColour(a.lightCol);
+  };
+  E.S.white = root.dataset.theme === 'light';
+  apply();
+  E.S.strength = active.strength;
+  E.prime(pictures);
+
+  // whichever block is most on screen owns the sand; a different picture flies across to it
+  function pick() {
+    let best = marks[0], score = -1;
+    for (const m of marks) { const s = onScreen(m.el); if (s > score) { score = s; best = m; } }
+    if (best === active) return;
+    active = best;
+    E.S.strength = best.strength;
+    if (started && best.pic !== E.S.pic) E.setPic(best.pic, true);   // the grains fly across into the next picture
+  }
+  let started = false;
+
+  // the canvas lets the pointer through to the page, so the grains are stirred from the window
+  addEventListener('pointermove', (e) => E.pointerAt(e.clientX, e.clientY), { passive: true });
+  addEventListener('pointerdown', (e) => { E.pointerAt(e.clientX, e.clientY); E.kickAt(e.clientX, e.clientY); }, { passive: true });
+  document.addEventListener('mouseout', (e) => { if (!e.relatedTarget) E.pointerOff(); });
+  addEventListener('blur', () => E.pointerOff());
+
+  // drag the background to turn the picture, as on the Settings page. A drag that starts on words or a link
+  // belongs to the page, so the sand only takes the ones that start on empty space.
+  if (turnable) {
+    document.body.style.touchAction = '';
+    E.controls.enabled = false;
+    addEventListener('pointerdown', (e) => {
+      const t = e.target as HTMLElement;
+      E.controls.enabled = e.button === 0 && !t.closest('a, button, input, label, select, textarea, h1, h2, h3, p, li, dt, dd, span, b, svg, canvas');
+    }, true);
+  }
+
+  addEventListener('resize', () => { apply(); E.size(); });
+  new MutationObserver(() => { E.S.white = root.dataset.theme === 'light'; E.paint(); })
+    .observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+
+  // back from the Settings page: pick up whatever was changed there
+  addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    try { Object.assign(settings().sand, JSON.parse(localStorage.getItem('portfolio-settings') || '{}').sand); } catch {}
+    apply();
+    if (E.S.trueWhite) E.reweigh();
+  });
+
+  await (window as any).__loaderDone;
+  pick();
+  started = true;
+  if (settings().motion) {
+    E.start();
+    if (active.pic !== E.S.pic) E.setPic(active.pic, false);
+    document.addEventListener('visibilitychange', () => (document.hidden ? E.stop() : E.start()));
+  } else {
+    // motion off: the picture is simply there. It is run forward to where it settles, then left alone, and
+    // redrawn only when the page moves under it.
+    E.once(1 / 1000);
+    if (active.pic !== E.S.pic) E.setPic(active.pic, false);
+    for (let i = 0; i < 110; i++) E.once(1 / 30);
+    let queued = false;
+    const redraw = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => { queued = false; measuredAt = -1e9; pick(); E.size(); E.once(1 / 1000); });
+    };
+    addEventListener('scroll', redraw, { passive: true });
+    addEventListener('resize', redraw);
+    new MutationObserver(redraw).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
+  }
+}
+
+for (const mark of marks) start([mark]);

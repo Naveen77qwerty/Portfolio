@@ -38,7 +38,7 @@ function split(el: HTMLElement) {
 function prepare() {
   if (groups.length) return;
   const leaves = [...document.querySelectorAll<HTMLElement>(`header ${SELECTOR}, main ${SELECTOR}`)].filter(
-    (el) => el.children.length === 0 && el.textContent?.trim() && !el.closest('[data-preview], [data-more], [data-live]'),
+    (el) => el.children.length === 0 && el.textContent?.trim() && !el.closest('[data-preview], [data-more], [data-live], [data-type]'),
   );
   groups = leaves.map((el) => ({ el, words: split(el) }));
   words = groups.flatMap((g) => g.words);
@@ -65,6 +65,35 @@ function reveal(batch: IntersectionObserverEntry[]) {
   });
 }
 
+// Type a [data-type] element out letter by letter. The letters are all there from the start, unseen, so nothing
+// moves as they appear; the text is plain again at the end.
+function type(el: HTMLElement) {
+  const text = el.textContent!.trim();
+  const letters = [...text].map((c) => {
+    const span = document.createElement('span');
+    span.textContent = c;
+    span.style.visibility = 'hidden';
+    return span;
+  });
+  el.textContent = '';
+  el.append(...letters);
+  // not until the loading screen has finished fading away (no wait when there was none)
+  const lifted = Promise.all(document.getElementById('loader')?.getAnimations().map((a) => a.finished) ?? []);
+  return new Promise<void>((done) => {
+    let i = 0;
+    const next = () => {
+      if (i === letters.length) {
+        el.textContent = text;
+        return done();
+      }
+      letters[i].style.visibility = '';
+      // a short breath after punctuation, as someone typing would
+      setTimeout(next, (/[,.]/.test(letters[i++].textContent!) ? 260 : 75) / settings().speed);
+    };
+    lifted.then(next, next);
+  });
+}
+
 // Hide every word again and wait for each element to come into view.
 function arm() {
   prepare();
@@ -72,7 +101,11 @@ function arm() {
   gsap.killTweensOf(words);
   gsap.set(words, { yPercent: 115 });
   io = new IntersectionObserver(reveal, { threshold: 0.2 });
-  groups.forEach((g) => io!.observe(g.el));
+  // what shares a heading with typed text waits until the typing is done
+  const typed = document.querySelector<HTMLElement>('[data-type]');
+  const held = groups.filter((g) => typed?.parentElement!.contains(g.el));
+  groups.filter((g) => !held.includes(g)).forEach((g) => io!.observe(g.el));
+  if (typed) type(typed).then(() => held.forEach((g) => io!.observe(g.el)));
   document.documentElement.classList.add('ready');
 }
 
