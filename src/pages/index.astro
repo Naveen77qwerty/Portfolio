@@ -57,7 +57,7 @@ const contacts = [
 
     <section id="about" class="relative py-16 text-center lg:text-left">
       <h2 class="text-3xl font-medium leading-none tracking-tight text-mute sm:text-5xl" data-title>About Me</h2>
-      <SandImage src={aboutImage} alt="" class="mx-auto aspect-[4/3] w-full lg:absolute lg:inset-0 lg:mx-0 lg:aspect-auto" phoneAlign="center" flush />
+      <SandImage src={aboutImage} alt="" class="mx-auto aspect-[4/3] w-full lg:absolute lg:inset-y-0 lg:left-[30%] lg:right-0 lg:mx-0 lg:aspect-auto" phoneAlign="center" flush />
       <div class="lg:pr-[42%]">
         {profile.about.map((p) => <p class="mx-auto mt-0 max-w-2xl text-lg leading-relaxed lg:mx-0 lg:mt-6">{p}</p>)}
       </div>
