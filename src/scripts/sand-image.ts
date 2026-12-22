@@ -74,7 +74,7 @@ async function start(marks: Mark[]) {
      and trackers withdraw from over it. Going out of focus runs the same thing backwards and they are sand
      again. It is one number, `focus`: 0 is sand, 1 is the photograph. */
   const focusSection = active.el.hasAttribute('data-original-on-focus') ? active.el.closest<HTMLElement>('#about') : null;
-  let focus = 0;
+  let focus = 1;   // the photograph is the default: it loads already formed, not as sand waiting for its section
   let baseDrift = 0, baseSplash = 0, baseHang = 0, baseDepth = 0;   // where the Settings page left the sand
   const ease = (t: number) => t * t * (3 - 2 * t);
   const span = (t: number, a: number, b: number) => ease(Math.min(1, Math.max(0, (t - a) / (b - a))));
@@ -306,7 +306,7 @@ async function start(marks: Mark[]) {
   let focusRaf = 0;
   const settleFocus = () => {
     if (!focusSection) return;
-    const want = () => (focusSection.hasAttribute('data-active') ? 1 : 0);
+    const want = () => 1;   // formerly: focusSection.hasAttribute('data-active') ? 1 : 0, so it only formed once its section lit up
     if (!settings().motion) {
       focus = want();
       drawFocus();
