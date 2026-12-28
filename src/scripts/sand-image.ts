@@ -8,7 +8,7 @@
 import { createSandEngine } from './sand-engine.js';
 
 type Crop = [number, number, number?, number?];
-type Mark = { el: HTMLElement; key: string; src: string; crop: Crop | null; strength: number; pic: number };
+type Mark = { el: HTMLElement; key: string; src: string; crop: Crop | null; strength: number; pic: number; alternatePic?: number };
 
 const settings = () => (window as any).__settings as { motion: boolean; sand: Record<string, any> };
 // A block can be given a whole folder of pictures. Which one it is, is decided here, once, as the page loads:
@@ -63,6 +63,11 @@ async function start(marks: Mark[]) {
     let i = wanted.findIndex((w, j) => `${w.src}|${narrow && w.crop ? w.crop.join(',') : ''}` === m.key);
     if (i < 0) { i = wanted.length; wanted.push({ src: m.src, crop: narrow ? m.crop : null }); }
     m.pic = i;
+    const alternate = m.el.dataset.sandAlternateSrc;
+    if (alternate) {
+      m.alternatePic = wanted.length;
+      wanted.push({ src: alternate, crop: null });
+    }
   }
   const pictures = await Promise.all(wanted.map((w) => load(w.src, w.crop)));
 
@@ -286,14 +291,20 @@ async function start(marks: Mark[]) {
   E.S.strength = active.strength;
   E.prime(pictures);
 
+  const pictureOf = (mark: Mark) => mark.el.hasAttribute('data-sand-alternate-active')
+    ? mark.alternatePic ?? mark.pic
+    : mark.pic;
+
   // whichever block is most on screen owns the sand; a different picture flies across to it
   function pick() {
     let best = marks[0], score = -1;
     for (const m of marks) { const s = onScreen(m.el); if (s > score) { score = s; best = m; } }
-    if (best === active) return;
     active = best;
     E.S.strength = best.strength;
-    if (started && best.pic !== E.S.pic) E.setPic(best.pic, true);   // the grains fly across into the next picture
+    const picture = pictureOf(best);
+    if (!started || picture === E.S.pic) return false;
+    E.setPic(picture, settings().motion);
+    return true;
   }
   let started = false;
 
@@ -331,7 +342,7 @@ async function start(marks: Mark[]) {
   started = true;
   if (settings().motion) {
     E.start();
-    if (active.pic !== E.S.pic) E.setPic(active.pic, false);
+    if (pictureOf(active) !== E.S.pic) E.setPic(pictureOf(active), false);
     document.addEventListener('visibilitychange', () => (document.hidden ? E.stop() : E.start()));
     if (focusSection) {
       const observer = new IntersectionObserver(([entry]) => {
@@ -352,13 +363,23 @@ async function start(marks: Mark[]) {
     // motion off: the picture is simply there. It is run forward to where it settles, then left alone, and
     // redrawn only when the page moves under it.
     E.once(1 / 1000);
-    if (active.pic !== E.S.pic) E.setPic(active.pic, false);
+    if (pictureOf(active) !== E.S.pic) E.setPic(pictureOf(active), false);
     for (let i = 0; i < 110; i++) E.once(1 / 30);
     let queued = false;
     const redraw = () => {
       if (queued) return;
       queued = true;
-      requestAnimationFrame(() => { queued = false; measuredAt = -1e9; pick(); E.size(); E.once(1 / 1000); });
+      requestAnimationFrame(() => {
+        queued = false;
+        measuredAt = -1e9;
+        const changed = pick();
+        E.size();
+        if (changed) {
+          for (let i = 0; i < 110; i++) E.once(1 / 30);
+        } else {
+          E.once(1 / 1000);
+        }
+      });
     };
     addEventListener('scroll', redraw, { passive: true });
     addEventListener('resize', redraw);
