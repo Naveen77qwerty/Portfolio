@@ -17,7 +17,20 @@ const titleImages = readdirSync(join(process.cwd(), 'public/assets/Header_assets
   .filter((f) => /\.(png|jpe?g|webp|avif|gif)$/i.test(f))
   .sort()
   .map((f) => `/assets/Header_assets/${f}`);
-const aboutImage = '/assets/About_me_assets/About_Me1';
+const aboutImages = {
+  About_Me1: {
+    frame: 'aspect-[2371/1411] w-full max-w-xl lg:w-[47%] lg:max-w-2xl',
+    section: 'lg:min-h-[27rem]',
+    text: 'lg:pr-[45%]',
+  },
+  About_Me2: {
+    frame: 'aspect-[3/4] w-full max-w-[min(18rem,52svh)] lg:right-auto lg:left-[min(65%,46rem)] lg:w-[35%] lg:max-w-[min(24rem,52svh)]',
+    section: 'lg:min-h-[35rem]',
+    text: 'lg:pr-[37%]',
+  },
+};
+const aboutImage = 'About_Me2';
+const aboutLayout = aboutImages[aboutImage];
 
 // Contact links, each with a small icon (drawn in the text colour). Missing ones are skipped.
 const contacts = [
@@ -62,13 +75,13 @@ const contacts = [
       </h1>
     </section>
 
-    <section id="about" class="relative py-16 text-center lg:min-h-[27rem] lg:text-left">
+    <section id="about" class:list={['relative py-16 text-center lg:text-left', aboutLayout.section]}>
       <h2 class="text-3xl font-medium leading-none tracking-tight text-mute sm:text-5xl" data-title>About Me</h2>
-      <SandImage src={aboutImage} alt="" class="mx-auto my-6 aspect-[2371/1411] w-full max-w-xl lg:absolute lg:right-0 lg:top-1/2 lg:m-0 lg:w-[47%] lg:max-w-2xl lg:-translate-y-1/2" phoneAlign="center" flush originalOnFocus />
-      <div class="lg:pr-[45%]">
+      <SandImage src={`/assets/About_me_assets/${aboutImage}`} alt="" class={`mx-auto my-6 lg:absolute lg:right-0 lg:top-1/2 lg:m-0 lg:-translate-y-1/2 ${aboutLayout.frame}`} phoneAlign="center" flush originalOnFocus />
+      <div class={aboutLayout.text}>
         {profile.about.map((p) => <p class="mx-auto mt-0 max-w-2xl text-lg leading-relaxed lg:mx-0 lg:mt-6">{p}</p>)}
       </div>
-      <div class="mx-auto mt-10 max-w-3xl lg:mx-0 lg:max-w-none lg:pr-[45%]">
+      <div class:list={['mx-auto mt-10 max-w-3xl lg:mx-0 lg:max-w-none', aboutLayout.text]}>
         <div class="flex flex-wrap items-center justify-center gap-x-8 gap-y-3 lg:justify-start">
           <button
             type="button"
