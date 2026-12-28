@@ -68,13 +68,10 @@ async function start(marks: Mark[]) {
 
   let active = marks[0];
 
-  /* The About picture answers its own title. Nothing is faded over the top of anything: the grains themselves
-     become the photograph. As the section lights up they stop drifting, flatten out of their depth, stop
-     straggling, and then grow and close up until they tile the frame and the cloud IS the picture; the rulers
-     and trackers withdraw from over it. Going out of focus runs the same thing backwards and they are sand
-     again. It is one number, `focus`: 0 is sand, 1 is the photograph. */
+  /* The About picture forms as it comes into view. The grains stop drifting, flatten, and close up until
+     they form the photograph. The trackers withdraw as focus goes from 0 (sand) to 1 (photograph). */
   const focusSection = active.el.hasAttribute('data-original-on-focus') ? active.el.closest<HTMLElement>('#about') : null;
-  let focus = 1;   // the photograph is the default: it loads already formed, not as sand waiting for its section
+  let focus = settings().motion ? 0 : 1;
   let baseDrift = 0, baseSplash = 0, baseHang = 0, baseDepth = 0;   // where the Settings page left the sand
   const ease = (t: number) => t * t * (3 - 2 * t);
   const span = (t: number, a: number, b: number) => ease(Math.min(1, Math.max(0, (t - a) / (b - a))));
@@ -300,38 +297,6 @@ async function start(marks: Mark[]) {
   }
   let started = false;
 
-  /* Driving `focus` to wherever the section is now. Coming in is quick: the photograph is what the section is
-     for, so the grains are not made to be watched travelling, and a picture lets go of them briskly too. The
-     page's own speed setting scales both. With motion turned off there is nothing to watch, so the two swap. */
-  let focusRaf = 0;
-  const settleFocus = () => {
-    if (!focusSection) return;
-    const want = () => 1;   // formerly: focusSection.hasAttribute('data-active') ? 1 : 0, so it only formed once its section lit up
-    if (!settings().motion) {
-      focus = want();
-      drawFocus();
-      if (started) E.once(1 / 1000);
-      return;
-    }
-    if (focusRaf) return;                       // already on its way; it reads the section again each frame
-    let last = performance.now();
-    const step = () => {
-      focusRaf = 0;
-      const now = performance.now(), to = want();
-      const secs = to ? 0.9 : 1.0;      // arriving is the half worth hurrying: the photograph is the point
-      const speed = (settings() as any).speed || 1;
-      focus = Math.min(1, Math.max(0, focus + ((now - last) / 1000) * (speed / secs) * (to ? 1 : -1)));
-      last = now;
-      drawFocus();
-      if (focus > 0 && focus < 1) focusRaf = requestAnimationFrame(step);
-    };
-    focusRaf = requestAnimationFrame(step);
-  };
-  if (focusSection) {
-    new MutationObserver(settleFocus).observe(focusSection, { attributes: true, attributeFilter: ['data-active'] });
-    settleFocus();
-  }
-
   // the canvas lets the pointer through to the page, so the grains are stirred from the window
   addEventListener('pointermove', (e) => E.pointerAt(e.clientX, e.clientY), { passive: true });
   addEventListener('pointerdown', (e) => { E.pointerAt(e.clientX, e.clientY); E.kickAt(e.clientX, e.clientY); }, { passive: true });
@@ -368,6 +333,21 @@ async function start(marks: Mark[]) {
     E.start();
     if (active.pic !== E.S.pic) E.setPic(active.pic, false);
     document.addEventListener('visibilitychange', () => (document.hidden ? E.stop() : E.start()));
+    if (focusSection) {
+      const observer = new IntersectionObserver(([entry]) => {
+        if (entry.intersectionRatio < 0.2) return;
+        observer.disconnect();
+        const start = performance.now();
+        const duration = 450 / ((settings() as any).speed || 1);
+        const step = (now: number) => {
+          focus = Math.min(1, Math.max(0, (now - start) / duration));
+          drawFocus();
+          if (focus < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }, { threshold: 0.2 });
+      observer.observe(active.el);
+    }
   } else {
     // motion off: the picture is simply there. It is run forward to where it settles, then left alone, and
     // redrawn only when the page moves under it.

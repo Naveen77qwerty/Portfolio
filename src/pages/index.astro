@@ -11,13 +11,13 @@ import { join } from 'node:path';
 // The home page shows the first six projects; /projects/ has all of them.
 const shown = homeProjects;
 
-/* Every picture in public/assets/header/ is a header picture: the page ships the list and the browser takes one
+/* Every picture in public/assets/Header_assets/ is a header picture: the page ships the list and the browser takes one
    of them at random each time it loads, so adding a file to that folder is all it takes to put it in the rotation. */
-const titleImages = readdirSync(join(process.cwd(), 'public/assets/header'))
+const titleImages = readdirSync(join(process.cwd(), 'public/assets/Header_assets'))
   .filter((f) => /\.(png|jpe?g|webp|avif|gif)$/i.test(f))
   .sort()
-  .map((f) => `/assets/header/${f}`);
-const aboutImage = '/assets/About_me_image.jpg';
+  .map((f) => `/assets/Header_assets/${f}`);
+const aboutImage = '/assets/About_me_assets/About_Me1';
 
 // Contact links, each with a small icon (drawn in the text colour). Missing ones are skipped.
 const contacts = [
@@ -64,11 +64,11 @@ const contacts = [
 
     <section id="about" class="relative py-16 text-center lg:min-h-[27rem] lg:text-left">
       <h2 class="text-3xl font-medium leading-none tracking-tight text-mute sm:text-5xl" data-title>About Me</h2>
-      <SandImage src={aboutImage} alt="" class="mx-auto aspect-[3/4] w-full max-w-[20rem] lg:absolute lg:right-0 lg:top-1/2 lg:mx-0 lg:h-[26rem] lg:w-[19.5rem] lg:max-w-none lg:-translate-y-1/2 lg:aspect-auto" phoneAlign="center" flush originalOnFocus />
-      <div class="lg:pr-[35%]">
+      <SandImage src={aboutImage} alt="" class="mx-auto my-6 aspect-[2371/1411] w-full max-w-xl lg:absolute lg:right-0 lg:top-1/2 lg:m-0 lg:w-[47%] lg:max-w-2xl lg:-translate-y-1/2" phoneAlign="center" flush originalOnFocus />
+      <div class="lg:pr-[45%]">
         {profile.about.map((p) => <p class="mx-auto mt-0 max-w-2xl text-lg leading-relaxed lg:mx-0 lg:mt-6">{p}</p>)}
       </div>
-      <div class="mx-auto mt-10 max-w-3xl lg:mx-0 lg:max-w-none lg:pr-[35%]">
+      <div class="mx-auto mt-10 max-w-3xl lg:mx-0 lg:max-w-none lg:pr-[45%]">
         <div class="flex flex-wrap items-center justify-center gap-x-8 gap-y-3 lg:justify-start">
           <button
             type="button"
