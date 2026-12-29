@@ -1,0 +1,88 @@
+---
+// The same design as every project page ([slug].astro), arranged as a game library: the words beside the picture,
+// then the six games in a grid.
+import Base from '../../layouts/Base.astro';
+import Header from '../../components/Header.astro';
+import ProjectNav from '../../components/ProjectNav.astro';
+import { projects } from '../../data/projects.js';
+
+const p = projects.find((project) => project.slug === 'terminal-games')!;
+const shot = p.shots![0];
+const games = [
+  ['Snake', 'Steer, grow, and stay clear of the edge.'],
+  ['Tic-Tac-Toe', 'Two players take turns on a small board.'],
+  ['Pong', 'Keep the ball moving; first to five wins.'],
+  ['Tetris', 'Move and rotate the falling pieces.'],
+  ['2048', 'Slide the tiles and merge matching numbers.'],
+  ['Minesweeper', 'Reveal a 9 × 9 board and mark the mines.'],
+];
+---
+
+<Base title={`${p.title} · Projects`} description={p.summary} settings={false}>
+  <Header back="/projects/" projectBack />
+
+  <main class="px-7 pb-16 pt-[calc(var(--header-h,85px)+2.5rem)]">
+    <div class="grid items-center gap-12 lg:grid-cols-[2fr_3fr]">
+    <div>
+    <p class="label text-mute">{p.year} · {p.tags}</p>
+    <h1 class="project-title mt-6">{p.title}</h1>
+    <p class="mt-6 max-w-2xl text-lg leading-relaxed text-mute">{p.summary}</p>
+    <p class="label mt-8 text-mute">Private repository</p>
+    </div>
+    <figure class="">
+      <img src={shot.src} alt={shot.alt} class="w-full border border-line" />
+      <figcaption class="mt-3 text-sm font-[650] text-mute">{shot.caption}</figcaption>
+    </figure>
+    </div>
+
+    <section class="mt-20">
+      <p class="label text-mute">The games</p>
+      <ul class="mt-6 grid gap-px border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
+        {games.map(([name, description]) => (
+          <li class="bg-bg p-6">
+            <p class="text-xl font-medium">{name}</p>
+            <p class="mt-3 text-sm leading-relaxed text-mute">{description}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <dl class="mt-12 grid gap-px border border-line bg-line sm:grid-cols-3">
+      {p.stats!.map(([value, label]) => (
+        <div class="bg-bg p-6">
+          <dd class="text-3xl font-medium leading-none tracking-tight lg:text-4xl">{value}</dd>
+          <dt class="label mt-4 leading-relaxed text-mute">{label}</dt>
+        </div>
+      ))}
+    </dl>
+
+    <div class="mt-20 grid gap-12 lg:grid-cols-2">
+      <section>
+        <p class="label text-mute">About</p>
+        {p.about!.map((t) => <p class="mt-6 leading-relaxed">{t}</p>)}
+      </section>
+      <section>
+        <p class="label text-mute">Highlights</p>
+        <ol class="mt-6">
+          {p.highlights!.map((t, i) => (
+            <li class="grid grid-cols-[2.5rem_1fr] items-baseline gap-x-4 border-t border-line py-5 leading-relaxed">
+              <span class="label text-mute">{String(i + 1).padStart(2, '0')}</span>
+              <span>{t}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </div>
+
+    <ProjectNav slug={p.slug} />
+  </main>
+</Base>
+
+<style>
+  .project-title {
+    font-size: clamp(2.5rem, 8vw, 6rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+</style>

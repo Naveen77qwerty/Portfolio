@@ -1,0 +1,95 @@
+---
+// The same design as every project page ([slug].astro), arranged around the sorts: a wide picture, the numbers in
+// a column beside the About text, then a table of the nine animated sorts.
+import Base from '../../layouts/Base.astro';
+import Header from '../../components/Header.astro';
+import ProjectNav from '../../components/ProjectNav.astro';
+import { projects } from '../../data/projects.js';
+
+const p = projects.find((project) => project.slug === 'algorithm-visualizer')!;
+const shot = p.shots![0];
+// name, time, stable (from the app's src/core/catalog.cpp)
+const sorts = [
+  ['Bubble', 'O(n²)', 'Yes'],
+  ['Insertion', 'O(n²)', 'Yes'],
+  ['Selection', 'O(n²)', 'No'],
+  ['Merge', 'O(n log n)', 'Yes'],
+  ['Quick', 'O(n log n) average', 'No'],
+  ['Heap', 'O(n log n)', 'No'],
+  ['Counting', 'O(n + k)', 'Yes'],
+  ['Radix', 'O(d(n + k))', 'Yes'],
+  ['Bucket', 'O(n + k) average', 'Yes'],
+];
+---
+
+<Base title={`${p.title} · Projects`} description={p.summary} settings={false}>
+  <Header back="/projects/" projectBack />
+
+  <main class="px-7 pb-16 pt-[calc(var(--header-h,85px)+2.5rem)]">
+    <p class="label text-mute">{p.year} · {p.tags}</p>
+    <h1 class="project-title mt-6">{p.title}</h1>
+    <p class="mt-6 max-w-2xl text-lg leading-relaxed text-mute">{p.summary}</p>
+    <p class="label mt-8 text-mute">Private repository</p>
+
+    <figure class="mt-16 max-w-5xl">
+      <img src={shot.src} alt={shot.alt} class="w-full border border-line" />
+      <figcaption class="mt-3 text-sm font-[650] text-mute">{shot.caption}</figcaption>
+    </figure>
+
+    <div class="mt-20 grid items-start gap-12 lg:grid-cols-[1fr_2fr]">
+      <dl class="grid gap-px border border-line bg-line">
+      {p.stats!.map(([value, label]) => (
+        <div class="bg-bg p-6">
+          <dd class="text-3xl font-medium leading-none tracking-tight lg:text-4xl">{value}</dd>
+          <dt class="label mt-4 leading-relaxed text-mute">{label}</dt>
+        </div>
+      ))}
+    </dl>
+      <section>
+        <p class="label text-mute">About</p>
+        {p.about!.map((t) => <p class="mt-6 leading-relaxed">{t}</p>)}
+      </section>
+    </div>
+
+    <section class="mt-20">
+      <p class="label text-mute">The nine sorts</p>
+      <table class="mt-6 w-full text-left">
+        <thead class="label text-mute">
+          <tr><th class="py-3">Sort</th><th>Time</th><th class="text-right">Stable</th></tr>
+        </thead>
+        <tbody>
+          {sorts.map(([name, time, stable]) => (
+            <tr class="border-t border-line">
+              <th class="py-4 font-medium">{name}</th>
+              <td class="px-3 text-mute">{time}</td>
+              <td class="text-right text-mute">{stable}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="mt-20 max-w-2xl">
+      <p class="label text-mute">Highlights</p>
+        <ol class="mt-6">
+          {p.highlights!.map((t, i) => (
+            <li class="grid grid-cols-[2.5rem_1fr] items-baseline gap-x-4 border-t border-line py-5 leading-relaxed">
+              <span class="label text-mute">{String(i + 1).padStart(2, '0')}</span>
+              <span>{t}</span>
+            </li>
+          ))}
+        </ol>
+    </section>
+
+    <ProjectNav slug={p.slug} />
+  </main>
+</Base>
+
+<style>
+  .project-title {
+    font-size: clamp(2.5rem, 8vw, 6rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+</style>

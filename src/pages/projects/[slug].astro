@@ -10,7 +10,7 @@ import ProjectNav from '../../components/ProjectNav.astro';
 import { projects } from '../../data/projects.js';
 
 export function getStaticPaths() {
-  const handMade = ['particle-study']; // (getStaticPaths runs on its own: it cannot see variables declared outside it)
+  const handMade = ['particle-study', 'terminal-games', 'algorithm-visualizer']; // (getStaticPaths runs on its own: it cannot see variables declared outside it)
   return projects.filter((p) => !handMade.includes(p.slug)).map((project) => ({ params: { slug: project.slug }, props: { project } }));
 }
 

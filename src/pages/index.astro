@@ -5,12 +5,30 @@ import { profile } from '../data/profile.js';
 import SandImage from '../components/SandImage.astro';
 import Header from '../components/Header.astro';
 import ProjectIndex from '../components/ProjectIndex.astro';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 
 // The home page shows the first six projects; /projects/ has all of them.
 const shown = homeProjects;
 
-const titleImage = '/assets/Header_image.png';
-const aboutImage = '/assets/About_me_image.jpg';
+/* Every picture in public/assets/Header_assets/ is a header picture: the page ships the list and the browser takes one
+   of them at random each time it loads, so adding a file to that folder is all it takes to put it in the rotation. */
+const titleImages = readdirSync(join(process.cwd(), 'public/assets/Header_assets'))
+  .filter((f) => /\.(png|jpe?g|webp|avif|gif)$/i.test(f))
+  .sort()
+  .map((f) => `/assets/Header_assets/${f}`);
+const aboutImages = {
+  About_Me1: {
+    frame: 'aspect-[2371/1411] w-full max-w-xl lg:w-[47%] lg:max-w-2xl',
+    section: 'lg:min-h-[27rem]',
+    text: 'about-text lg:pr-[45%]',
+  },
+  About_Me2: {
+    frame: 'mx-auto mt-6 aspect-[3/4] w-full max-w-[min(18rem,52svh)] lg:absolute lg:right-4 lg:m-0 lg:max-w-none lg:aspect-auto',
+  },
+};
+const aboutImage = 'About_Me1';
+const aboutLayout = aboutImages[aboutImage];
 
 // Contact links, each with a small icon (drawn in the text colour). Missing ones are skipped.
 const contacts = [
@@ -47,7 +65,7 @@ const contacts = [
 
   <main class="px-7">
     <section id="hero" class="relative flex min-h-dvh flex-col justify-end pb-16">
-      <SandImage src={titleImage} alt="Two hands holding a cat's cradle of string." background />
+      <SandImage srcs={titleImages} alt="" background cover />
       <p class="label text-mute">{profile.role}</p>
       <h1 class="mt-4 max-w-3xl text-4xl font-medium leading-tight sm:text-6xl">
         <span class="block" data-type>{profile.greeting}</span>
@@ -55,14 +73,19 @@ const contacts = [
       </h1>
     </section>
 
-    <section id="about" class="relative py-16 text-center lg:min-h-[27rem] lg:text-left">
+    <section id="about" class:list={['relative py-16 text-center lg:text-left', aboutLayout.section]}>
       <h2 class="text-3xl font-medium leading-none tracking-tight text-mute sm:text-5xl" data-title>About Me</h2>
-      <SandImage src={aboutImage} alt="" class="mx-auto aspect-[3/4] w-full max-w-[20rem] lg:absolute lg:right-0 lg:top-1/2 lg:mx-0 lg:h-[26rem] lg:w-[19.5rem] lg:max-w-none lg:-translate-y-1/2 lg:aspect-auto" phoneAlign="center" flush originalOnFocus />
-      <div class="lg:pr-[35%]">
+      <div id="about-photo" class:list={['relative mx-auto my-6 lg:absolute lg:right-0 lg:top-1/2 lg:m-0 lg:-translate-y-1/2', aboutLayout.frame]}>
+        <SandImage src={`/assets/About_me_assets/${aboutImage}`} alternateSrcs={["/assets/About_me_assets/About_Me2", "/assets/About_me_assets/About_Me3"]} alt="" background phoneAlign="center" flush originalOnFocus />
+        <button id="about-photo-toggle" type="button" class="group absolute inset-0 w-full cursor-pointer disabled:cursor-default" aria-label="Show original About Me photo" aria-description="Drag to rotate the photo with a mouse" aria-pressed="false" disabled>
+          <span aria-hidden="true" class="pointer-events-none absolute inset-0 origin-top-left bg-contain bg-center bg-no-repeat opacity-0 transition-opacity ease-in-out group-aria-pressed:opacity-100"></span>
+        </button>
+      </div>
+      <div class={aboutLayout.text}>
         {profile.about.map((p) => <p class="mx-auto mt-0 max-w-2xl text-lg leading-relaxed lg:mx-0 lg:mt-6">{p}</p>)}
       </div>
-      <div class="mx-auto mt-10 max-w-3xl lg:mx-0 lg:max-w-none lg:pr-[35%]">
-        <div class="flex flex-wrap items-center justify-center gap-x-8 gap-y-3 lg:justify-start">
+      <div class="mx-auto mt-10 max-w-3xl lg:mx-0 lg:max-w-none">
+        <div class:list={['flex flex-wrap items-center justify-center gap-x-8 gap-y-3 lg:justify-start', aboutLayout.text]}>
           <button
             type="button"
             class="more label inline-flex items-center gap-2 border-b border-line pb-1 text-mute hover:border-ink hover:text-ink"
@@ -90,7 +113,7 @@ const contacts = [
           </a>
         </div>
         <div class="mt-6">
-          <div id="technologies">
+          <div id="technologies" class={aboutLayout.text}>
             {profile.skills.map((g) => (
               <div class="grid gap-x-8 gap-y-2 border-t border-line py-4 sm:grid-cols-[13rem_1fr]" data-more hidden>
                 <p class="label text-mute">{g.group}</p>
@@ -100,7 +123,8 @@ const contacts = [
               </div>
             ))}
           </div>
-          <div id="certifications">
+          <div id="side-photo" class:list={['relative', aboutImages.About_Me2.frame]} hidden></div>
+          <div id="certifications" class={aboutLayout.text}>
             {profile.certifications.map((g) => (
               <div class="grid gap-x-8 gap-y-2 border-t border-line py-4 sm:grid-cols-[13rem_1fr]" data-more hidden>
                 <p class="label text-mute">{g.issuer}</p>
@@ -149,6 +173,12 @@ const contacts = [
 </Base>
 
 <style>
+  /* While the Technologies / Certifications portrait is out, the words beside it make room for it (see fitSidePhoto). */
+  @media (min-width: 1024px) {
+    :global(#about) { transition: min-height 0.45s cubic-bezier(0.2, 0.7, 0.2, 1); }
+    :global(#about .about-text) { transition: padding-right 0.45s cubic-bezier(0.2, 0.7, 0.2, 1); }
+    :global(#about[data-photo-open] .about-text) { padding-right: calc(var(--photo-w) + 2.5rem); }
+  }
   /* Scroll-spy: the section you are in gets its title turned from grey to full ink. */
   [data-title] { transition: color 0.4s; }
   section[data-active] [data-title] { color: var(--color-ink); }
@@ -225,6 +255,71 @@ const contacts = [
     return motion ? 1 / speed : 0;
   };
   const isOpen = (p: (typeof panels)[number]) => p.btn.getAttribute('aria-expanded') === 'true';
+  const aboutPhoto = document.getElementById('about-photo')!;
+  const sidePhoto = document.getElementById('side-photo')!;
+  const photo = aboutPhoto.querySelector<HTMLElement>('[data-sand]')!;
+  const photoToggle = document.querySelector<HTMLButtonElement>('#about-photo-toggle')!;
+  const originalPhoto = photoToggle.querySelector('span')!;
+  const setOriginalPhoto = (visible: boolean, animate = true) => {
+    const duration = `${animate ? 220 * speedK() : 0}ms`;
+    originalPhoto.style.transitionDuration = duration;
+    photo.dataset.sandOriginalFade = duration;
+    if (visible) {
+      const alternates = photo.dataset.sandAlternateSrcs?.split('|');
+      const src = alternates?.[Number(photo.dataset.sandAlternateActive)] ?? photo.dataset.src;
+      originalPhoto.style.backgroundImage = `url("${src}")`;
+    }
+    photoToggle.setAttribute('aria-pressed', String(visible));
+    photo.toggleAttribute('data-sand-original-visible', visible);
+  };
+  photoToggle.addEventListener('click', () => {
+    setOriginalPhoto(photoToggle.getAttribute('aria-pressed') !== 'true');
+  });
+  const about = document.getElementById('about')!;
+  let sideBox = document.getElementById('technologies')!;   // the open block the portrait stands beside
+  const wide = matchMedia('(min-width: 1024px)');
+  /* On desktop (Technologies shows About_Me2, Certifications About_Me3) the portrait is sized from the first line of the About paragraph down to the bottom of the table, and
+     is as wide as that height needs (3:4, plus the sand's margin). The words beside it give up exactly that much
+     room. Its width comes from the table's final height, so it does not jitter while the table is still opening. */
+  const fitSidePhoto = () => {
+    const open = !sidePhoto.hidden && wide.matches;
+    about.toggleAttribute('data-photo-open', open);
+    if (!open) {
+      ['top', 'height', 'width'].forEach((k) => sidePhoto.style.removeProperty(k));
+      about.style.removeProperty('--photo-w');
+      about.style.removeProperty('min-height');
+      return;
+    }
+    const a = about.getBoundingClientRect();
+    const top = about.querySelector<HTMLElement>('.about-text p')!.getBoundingClientRect().top - a.top;
+    const box = sideBox.getBoundingClientRect();
+    // a short block (Certifications) still gets a portrait as tall as Technologies', and the section grows to hold it
+    const least = 38 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const finalHeight = Math.max(box.top - a.top + sideBox.scrollHeight - top, least);
+    const width = Math.round(finalHeight * 0.75) + 36;
+    sidePhoto.style.top = `calc(${top}px - 1rem)`;
+    sidePhoto.style.height = `${Math.max(box.bottom - a.top - top, least)}px`;
+    about.style.minHeight = `${top + Math.max(box.bottom - a.top - top, least) + 64}px`;
+    sidePhoto.style.width = `${width}px`;
+    about.style.setProperty('--photo-w', `${width}px`);
+  };
+  const sideBoxes = { technologies: sideBox, certifications: document.getElementById('certifications')! };
+  const resizes = new ResizeObserver(fitSidePhoto);
+  Object.values(sideBoxes).forEach((b) => resizes.observe(b));
+  wide.addEventListener('change', fitSidePhoto);
+  addEventListener('resize', fitSidePhoto);
+  const showSidePhoto = (id: keyof typeof sideBoxes, open: boolean) => {
+    photoToggle.disabled = true;
+    aboutPhoto.hidden = open;
+    sidePhoto.hidden = !open;
+    (open ? sidePhoto : aboutPhoto).append(photo, photoToggle);
+    if (open) {
+      sideBox = sideBoxes[id];
+      photo.dataset.sandAlternateActive = String(Object.keys(sideBoxes).indexOf(id));
+    } else delete photo.dataset.sandAlternateActive;
+    setOriginalPhoto(false, false);
+    fitSidePhoto();
+  };
 
   /* The block does not appear at full height and shove everything down: it grows into place. The About
      picture is centred in this section, so an instant change of height moves it in one jump; easing the
@@ -235,6 +330,7 @@ const contacts = [
     const k = speedK();
     gsap.killTweensOf([p.box, ...p.rows, ...p.items]);
     p.rows.forEach((r) => (r.hidden = false));
+    showSidePhoto(p.box.id as keyof typeof sideBoxes, true);
     p.box.style.overflow = 'hidden';
     gsap.fromTo(p.box, { height: 0 }, { height: 'auto', duration: 0.55 * k, ease: 'power3.out', onComplete: () => settle(p) });
     gsap.fromTo(p.rows, { opacity: 0 }, { opacity: 1, duration: 0.4 * k, stagger: 0.1 * k, ease: 'power2.out' });
@@ -242,6 +338,7 @@ const contacts = [
   };
   const hide = (p: (typeof panels)[number], done?: () => void) => {
     p.btn.setAttribute('aria-expanded', 'false');
+    showSidePhoto(p.box.id as keyof typeof sideBoxes, false);
     const k = speedK();
     gsap.killTweensOf([p.box, ...p.rows, ...p.items]);
     p.box.style.overflow = 'hidden';

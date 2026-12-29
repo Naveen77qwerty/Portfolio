@@ -26,7 +26,7 @@ export function sample() {
 /* ---------- the sand, on the GPU ---------- */
 const COMMON = `
 uniform sampler2D tA;
-uniform float uTime, uDt, uTravelTime, uTravelChange, uHang, uMelt, uSplash, uDrift, uDepth, uMouseOn, uKick;
+uniform float uTime, uDt, uTravelTime, uTravelChange, uHang, uMelt, uSplash, uDrift, uDepth, uMouseOn, uKick, uRest;
 uniform vec3 uMouse; uniform vec2 uMouseVel, uKickPos, uLineP, uLineN;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 vec3 flow(vec3 p, float t){
@@ -37,6 +37,15 @@ vec3 flow(vec3 p, float t){
 float gatherAmt(float s1){ float since = uTravelTime - uTravelChange; float delay = s1 * uHang; return smoothstep(delay, delay + 0.35 + uHang * 0.6, since); }
 float isBlower(vec2 home, float s3, float g){ float sd = dot(home - uLineP, uLineN); return step(s3, smoothstep(0.0, 0.6, sd) * uDrift * 0.9) * step(0.98, g); }
 float lifeRate(float s2){ return (0.16 + 0.42 * s2) * (0.35 + uDrift); }
+float grainRest(vec2 home, vec2 p){
+  if (uRest < 1.0) return uRest;
+  float movement = uMouseOn * smoothstep(0.02, 0.15, length(uMouseVel));
+  float mouseDist = min(distance(home, uMouse.xy), distance(p, uMouse.xy));
+  float kickDist = min(distance(home, uKickPos), distance(p, uKickPos));
+  float mouse = movement * (1.0 - smoothstep(0.22, 0.42, mouseDist));
+  float kick = smoothstep(0.001, 0.01, uKick) * (1.0 - smoothstep(0.65, 0.85, kickDist));
+  return 1.0 - max(mouse, kick);
+}
 `;
 const velShader = COMMON + `
 void main(){
@@ -72,7 +81,7 @@ void main(){
   }
   v += acc * uDt;
   v *= exp(-uDt * mix(1.3, 5.2, uSplash));
-  gl_FragColor = vec4(v, 1.0);
+  gl_FragColor = vec4(v * (1.0 - grainRest(home.xy, p.xy)), 1.0);
 }`;
 const posShader = COMMON + `
 void main(){
@@ -90,7 +99,8 @@ void main(){
   } else {
     life = max(life - uDt * 1.5, 0.0);
   }
-  gl_FragColor = vec4(P.xyz + v * uDt, life);
+  float rest = grainRest(home.xy, P.xy);
+  gl_FragColor = vec4(mix(P.xyz + v * uDt, home, rest), life * (1.0 - rest));
 }`;
 const ptsVert = `
 uniform sampler2D tPos; uniform sampler2D tVel; uniform sampler2D tA; uniform sampler2D tB; uniform sampler2D tColor;
@@ -137,11 +147,18 @@ void main(){
 }`;
 
 /* ---------- weighing: a picture becomes N grains, with a guessed depth and its slope ---------- */
-function weigh(src, flip, N) {
+const PHOTO_CORNER = 0.045; // fraction of the photo's shorter edge
+function weigh(src, flip, N, even, rounded) {
   const sc = Math.min(1, 520 / Math.max(src.width, src.height));
   const w = Math.max(4, Math.round(src.width * sc)), h = Math.max(4, Math.round(src.height * sc));
   const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0, w, h);
+  const x = c.getContext('2d', { willReadFrequently: true });
+  if (rounded) {
+    x.beginPath();
+    x.roundRect(0, 0, w, h, Math.min(w, h) * PHOTO_CORNER);
+    x.clip();
+  }
+  x.drawImage(src, 0, 0, w, h);
   const d = x.getImageData(0, 0, w, h).data, n = w * h, L = new Float32Array(n), Al = new Float32Array(n);
   let mean = 0, ws = 0, colorWeight = 0;
   for (let i = 0; i < n; i++) {
@@ -153,7 +170,12 @@ function weigh(src, flip, N) {
   const ink = ws > 0 && mean / ws > 0.55;           // dark ink on light paper
   const inv = ink !== flip;
   const T = new Float32Array(n), Wt = new Float32Array(n);
-  for (let i = 0; i < n; i++) { const v = (inv ? 1 - L[i] : L[i]) * Al[i]; T[i] = v; Wt[i] = v < 0.035 ? 0 : Math.pow(v, 1.2); }
+  /* Where the grains go. Normally they crowd into the bright half of the tones and leave the paper to be the
+     dark half: that is what makes a cloud read as a picture, but it also means the paper is half the picture,
+     so the picture changes when the paper does. A picture that has to keep its own colours (`even`) cannot
+     borrow the paper like that — the grains spread over every pixel alike, each paints the colour it was
+     sampled with, and the photograph is the same photograph on black paper or bone. */
+  for (let i = 0; i < n; i++) { const v = (inv ? 1 - L[i] : L[i]) * Al[i]; T[i] = v; Wt[i] = even ? Al[i] : v < 0.035 ? 0 : Math.pow(v, 1.2); }
   /* depth: a soft dome under every bright area, plus the fine tone */
   const g = document.createElement('canvas'); g.width = w; g.height = h; const gx = g.getContext('2d', { willReadFrequently: true });
   const id = gx.createImageData(w, h); for (let i = 0; i < n; i++) { const v = Math.round(T[i] * 255); id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255; }
@@ -205,13 +227,20 @@ const PAPER_DARK = raw(0x050506), PAPER_LIGHT = raw(0xf2f1ed);
  *   transparent        no paper: the page shows through, and the grains are drawn premultiplied
  *   height             rows of the grain texture: 512 is 524,288 grains, 256 is half that
  *   maskOf()           a canvas, the size of the drawing buffer, white where words must stay legible
+ *   cover              fill the box and spill over its edges, instead of fitting the whole picture inside it
+ *   trueColour         the picture keeps its own colours whatever the page's colour settings say
+ *   roundPhoto         round the source photo before sampling grains
  *   onMeta, onFail, onPicked
+ *   afterFrame()       runs after a frame is drawn
  */
 export function createSandEngine(o) {
   const root = document.documentElement;
   const W = 1024;
   let H = o.height || 512, N = W * H;
-  const S = { pic: 0, white: root.dataset.theme === 'light', trueWhite: false, melt: 0, light: false, lightCol: LIGHTS[0][1],
+  /* trueColour: this cloud is the photograph's own colours and nothing else. The paper may turn from black to
+     bone and the lamp may be lit, and the grains still carry the colour they were sampled with, weighed from the
+     same tones every time. A picture asked for by its own colours should not be re-coloured by a page setting. */
+  const S = { pic: 0, white: root.dataset.theme === 'light', trueWhite: false, trueColour: !!o.trueColour, melt: 0, light: false, lightCol: LIGHTS[0][1],
     track: true, links: true, scan: false, trails: false, marks: true, guide: true, nTrack: 11, speed: 1, fade: 0.052, strength: 1,
     /* How solidly the cloud is drawn, apart from how strong it is. At 1 the grains are the airy haze the Settings
        page shows; raised together they close up until the picture itself is what the grains are, which is what a
@@ -219,7 +248,7 @@ export function createSandEngine(o) {
     gain: 1, grainSize: 1, hud: 1, flat: 0 };
   const U = {
     tA: { value: null }, uTime: { value: 0 }, uDt: { value: 1 / 60 }, uTravelTime: { value: 0 }, uTravelChange: { value: 0 }, uHang: { value: 2 }, uMelt: { value: 0 },
-    uSplash: { value: 0.7 }, uDrift: { value: 0.8 }, uDepth: { value: 0.6 }, uMouseOn: { value: 0 }, uKick: { value: 0 },
+    uSplash: { value: 0.7 }, uDrift: { value: 0.8 }, uDepth: { value: 0.6 }, uMouseOn: { value: 0 }, uKick: { value: 0 }, uRest: { value: 0 },
     uMouse: { value: new THREE.Vector3(9, 9, 0) }, uMouseVel: { value: new THREE.Vector2() }, uKickPos: { value: new THREE.Vector2(9, 9) },
     uLineP: { value: new THREE.Vector2() }, uLineN: { value: new THREE.Vector2(1, 0) },
   };
@@ -254,11 +283,11 @@ export function createSandEngine(o) {
   const fadeMat = new THREE.ShaderMaterial({ vertexShader: quadV, fragmentShader: `uniform vec3 uBg; uniform float uFade; void main(){ gl_FragColor = vec4(uBg, uFade); }`,
     uniforms: { uBg: { value: new THREE.Vector3(0, 0, 0) }, uFade: { value: 1 } }, transparent: true, depthTest: false, depthWrite: false });
   const trailRT = new THREE.WebGLRenderTarget(4, 4, { type: renderer.extensions.has('EXT_float_blend') ? THREE.FloatType : THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-  const blitMat = new THREE.ShaderMaterial({ vertexShader: quadV, fragmentShader: `uniform sampler2D tMap; uniform vec3 uBg; uniform float uWhite, uClear; varying vec2 vUv;
+  const blitMat = new THREE.ShaderMaterial({ vertexShader: quadV, fragmentShader: `uniform sampler2D tMap; uniform vec3 uBg; uniform float uWhite, uClear, uOwn; varying vec2 vUv;
     void main(){ vec3 t = texture2D(tMap, vUv).rgb;
-      if (uClear > 0.5) { float a = clamp(max(max(t.r, t.g), t.b), 0.0, 1.0); gl_FragColor = vec4(mix(t, vec3(0.0), uWhite) * step(0.001, a), a); return; }
+      if (uClear > 0.5) { float a = clamp(max(max(t.r, t.g), t.b), 0.0, 1.0); gl_FragColor = vec4(mix(t, vec3(0.0), uWhite * (1.0 - uOwn)) * step(0.001, a), a); return; }
       gl_FragColor = vec4(clamp(mix(uBg + t, uBg - t, uWhite), 0.0, 1.0), 1.0); }`,
-    uniforms: { tMap: { value: trailRT.texture }, uBg: { value: new THREE.Vector3(5 / 255, 5 / 255, 6 / 255) }, uWhite: { value: 0 }, uClear: { value: o.transparent ? 1 : 0 } },
+    uniforms: { tMap: { value: trailRT.texture }, uBg: { value: new THREE.Vector3(5 / 255, 5 / 255, 6 / 255) }, uWhite: { value: 0 }, uClear: { value: o.transparent ? 1 : 0 }, uOwn: { value: o.trueColour ? 1 : 0 } },
     transparent: !!o.transparent, depthTest: false, depthWrite: false });
   for (const [sc, mt] of [[fadeScene, fadeMat], [blitScene, blitMat]]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mt); q.frustumCulled = false; sc.add(q); }
   // snapPaper: start on the paper the page is already using, instead of fading to it from black
@@ -272,8 +301,8 @@ export function createSandEngine(o) {
 
   function weighAll() {
     packs.forEach(p => { p.tA.dispose(); p.tB.dispose(); p.tColor.dispose(); });
-    const flip = S.white && S.trueWhite;
-    packs = pictures.map(src => { const w = weigh(src, flip, N); return { A: w.A, tA: makeTex(w.A), tB: makeTex(w.B), tColor: makeColorTex(w.C), colorImage: w.colorImage }; });
+    const flip = S.white && S.trueWhite && !S.trueColour;
+    packs = pictures.map(src => { const w = weigh(src, flip, N, S.trueColour, o.roundPhoto); return { A: w.A, tA: makeTex(w.A), tB: makeTex(w.B), tColor: makeColorTex(w.C), colorImage: w.colorImage }; });
     S.pic = Math.max(0, Math.min(S.pic, packs.length - 1));
   }
 
@@ -308,7 +337,7 @@ export function createSandEngine(o) {
 
   function setPic(i, travel) {
     S.pic = i; U.tA.value = packs[i].tA; points.material.uniforms.tB.value = packs[i].tB; points.material.uniforms.tColor.value = packs[i].tColor;
-    points.material.uniforms.uColorImage.value = packs[i].colorImage ? 1 : 0;
+    points.material.uniforms.uColorImage.value = S.trueColour || packs[i].colorImage ? 1 : 0;
     if (travel) U.uTravelChange.value = U.uTravelTime.value;
     pickTrackers(); o.onPicked && o.onPicked(i); meta(); size();
   }
@@ -368,7 +397,11 @@ export function createSandEngine(o) {
     const mx = Math.min(18, w * 0.04), my = Math.min(30, h * 0.1);       // room for the corner crosses and the labels
     FRAME = (o.frameOf && o.frameOf(w, h)) || { l: mx, r: w - mx, t: my, b: h - my };
     const fw = Math.max(30, FRAME.r - FRAME.l), fh = Math.max(30, FRAME.b - FRAME.t);
-    camera.position.setLength(Math.max(e.Y * 1.1 * h / (fh * t), e.X * 1.08 * h / (fw * t)));   // the picture fits inside the box
+    // `cover`: the box is filled edge to edge and whatever does not fit falls outside it, the way a background
+    // photograph fills its section at any shape of screen; otherwise the picture is fitted inside the box
+    // About photos share this frame with a contained original, so they use the full fit without camera padding.
+    const padY = o.fitFrame ? 1 : 1.1, padX = o.fitFrame ? 1 : 1.08;
+    camera.position.setLength(Math[o.cover ? 'min' : 'max'](e.Y * padY * h / (fh * t), e.X * padX * h / (fw * t)));
     const cx = (FRAME.l + FRAME.r) / 2, cy = (FRAME.t + FRAME.b) / 2;    // a box off the middle of the canvas tilts the lens instead of
     if (Math.abs(cx - w / 2) > 0.5 || Math.abs(cy - h / 2) > 0.5) camera.setViewOffset(w, h, w / 2 - cx, h / 2 - cy, w, h);
     else camera.clearViewOffset();                                       // cropping it, so grains still swarm in from outside the box
@@ -388,6 +421,33 @@ export function createSandEngine(o) {
   const v3 = new THREE.Vector3();
   const f2 = n => (n < 0 ? '−' : '+') + Math.abs(n).toFixed(2);
   const project = (wx, wy) => { v3.set(wx, wy, 0).project(camera); return v3.z < 1 ? [(v3.x + 1) / 2 * SW, (1 - v3.y) / 2 * SH] : null; };
+  const photoMatrix = new THREE.Matrix4(), photoPlane = new THREE.Matrix4();
+  function photoTransform({ left, top, width, height }) {
+    if (!width || !height) return { transform: '', clipPath: '' };
+    const { X, Y } = pictureExtent();
+    // Map the CSS background's contained pixels onto the same plane as the settled sand.
+    const scale = Math.max(2 * X / width, 2 * Y / height);
+    photoPlane.set(
+      scale, 0, 0, -width * scale / 2,
+      0, -scale, 0, height * scale / 2,
+      0, 0, 1, 0,
+      0, 0, 0, 1,
+    );
+    photoMatrix.set(
+      SW / 2, 0, 0, SW / 2 - left,
+      0, -SH / 2, 0, SH / 2 - top,
+      0, 0, 1, 0,
+      0, 0, 0, 1,
+    ).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse).multiply(photoPlane);
+    const photoWidth = 2 * X / scale, photoHeight = 2 * Y / scale;
+    const insetX = Math.max(0, (width - photoWidth) / 2);
+    const insetY = Math.max(0, (height - photoHeight) / 2);
+    const radius = o.roundPhoto ? Math.min(photoWidth, photoHeight) * PHOTO_CORNER : 0;
+    return {
+      transform: `matrix3d(${photoMatrix.elements.map(value => value.toFixed(8)).join(',')})`,
+      clipPath: `inset(${insetY.toFixed(2)}px ${insetX.toFixed(2)}px round ${radius.toFixed(2)}px)`,
+    };
+  }
   function overlay() {
     const hudA = S.strength * S.hud;
     const ink = S.white ? 'rgba(18,18,20,' : 'rgba(233,232,228,';
@@ -482,6 +542,7 @@ export function createSandEngine(o) {
 
   /* ---------- loop ---------- */
   const clock = new THREE.Clock(); let frame = 0, lightAng = 0, raf = 0, running = false, forcedDt = 0;
+  const isGathering = () => U.uTravelTime.value - U.uTravelChange.value < 0.35 + 1.6 * U.uHang.value;
   function step() {
     const rawDt = forcedDt || clock.getDelta(), real = Math.min(rawDt, 1 / 30);
     paperMix += ((S.white ? 1 : 0) - paperMix) * (1 - Math.exp(-real * 7));
@@ -495,8 +556,7 @@ export function createSandEngine(o) {
     baseAlpha = (0.27 + 0.38 * Math.max(paperMix, o.transparent ? 0.5 : 0)) * Math.sqrt(524288 / (N * LOD_KEEP[lod])) * S.strength * S.gain;
     mode.uniforms.uAlpha.value = baseAlpha;
     mode.uniforms.uSize.value = baseSize * S.grainSize;
-    const travelDuration = 0.35 + 1.6 * U.uHang.value;
-    const traveling = U.uTravelTime.value - U.uTravelChange.value < travelDuration;
+    const traveling = isGathering();
     const dt = real * (traveling ? TRAVEL_RATE : S.speed);
     U.uDt.value = dt; U.uTime.value += real * S.speed; U.uTravelTime.value += real * TRAVEL_RATE;
     U.uKick.value *= Math.exp(-dt * 7); U.uMouseVel.value.multiplyScalar(Math.exp(-real * 6));
@@ -510,12 +570,12 @@ export function createSandEngine(o) {
     const bth = U.uTime.value * BREATH_W; m.uBreath.value = (Math.sin(bth) + 0.089 * Math.sin(2.0 * bth)) / 1.0153 * (1 - S.flat);
     m.uFlat.value = S.flat;
     if (rawDt > 1 / 40) slowFrames++; else slowFrames = 0;                    // a long frame, judged on the unclamped clock
-    if (slowFrames > 45 && lod < LOD_KEEP.length - 1) {
+    if (slowFrames > 45 && lod < LOD_KEEP.length - 1 && U.uRest.value < 1) {
       lod++; slowFrames = 0; points.geometry.setDrawRange(0, pointsNow()); paint(); meta();
     }
     m.tVel.value = gpu.getCurrentRenderTarget(velVar).texture;
     m.uCamZ.value = camera.position.length();
-    if (S.scan) {
+    if (S.scan && U.uRest.value < 1) {
       const zf = 0.5 * U.uDepth.value + 0.04, PASS = 1.1, REST = 2.4;    // a quick pass through the depth, then a pause
       if (scanRestart) { scanT = 0; scanRestart = false; }
       scanT = (scanT + dt) % (PASS + REST);
@@ -524,7 +584,7 @@ export function createSandEngine(o) {
       m.uScan.value = scanOn ? scanZ : 99;
       m.uScanW.value = 1 / Math.max(0.005, 0.016 * U.uDepth.value / 0.6);  // thin contours, scaled with the depth
     } else { m.uScan.value = 99; scanOn = false; }
-    m.uLightOn.value += ((S.light ? 1 : 0) - m.uLightOn.value) * 0.08;
+    m.uLightOn.value += ((S.light && !S.trueColour ? 1 : 0) - m.uLightOn.value) * 0.08;
     lightAng += dt * 0.4;
     if (U.uMouseOn.value > 0.5) m.uLightPos.value.set(U.uMouse.value.x, U.uMouse.value.y, 0.9);
     else m.uLightPos.value.set(Math.cos(lightAng) * 1.4, Math.sin(lightAng * 0.7) * 0.9, 0.9);
@@ -538,7 +598,8 @@ export function createSandEngine(o) {
       if (!maskTex) { maskTex = new THREE.Texture(); maskTex.minFilter = maskTex.magFilter = THREE.LinearFilter; maskTex.flipY = false; }
       maskTex.image = mask; maskTex.needsUpdate = true; m.uMask.value = maskTex; m.uMaskOn.value = 1;
     } else m.uMaskOn.value = 0;
-    if (S.trails) {
+    const disturbed = U.uKick.value > 0.001 || (U.uMouseOn.value > 0.5 && U.uMouseVel.value.lengthSq() > 0.0004);
+    if (S.trails && (U.uRest.value < 1 || disturbed)) {
       const fEff = 1 - Math.pow(1 - S.fade, real * 60);              // same trail length at 60 Hz or 120 Hz
       m.uAlpha.value = baseAlpha;
       fadeMat.uniforms.uFade.value = trailReset ? 1 : fEff; trailReset = false;
@@ -556,6 +617,7 @@ export function createSandEngine(o) {
       renderer.clear(); renderer.render(scene, camera);
     }
     overlay(); frame++;
+    o.afterFrame?.();
   }
   function loop() {
     if (!running) return;
@@ -581,13 +643,13 @@ export function createSandEngine(o) {
   }
 
   return {
-    S, U, LINE, setLine, size, reframe, paint, meta, pickTrackers, weighAll, setPic, controls,
+    S, U, LINE, setLine, size, reframe, paint, meta, pickTrackers, weighAll, setPic, controls, isGathering,
     get total() { return N; },
     get pictures() { return pictures; },
     get count() { return packs.length; },
     get frameBox() { return FRAME; },
     points: () => pointsNow(),
-    project,
+    project, photoTransform,
     clear: () => renderer.clear(),
     restartScan: () => { scanRestart = true; },
     replay: () => { U.uTravelChange.value = U.uTravelTime.value; },
