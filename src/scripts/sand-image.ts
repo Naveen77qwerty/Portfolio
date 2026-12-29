@@ -75,6 +75,18 @@ async function start(marks: Mark[]) {
   /* The About picture forms as it comes into view. The grains stop drifting, flatten, and close up until
      they form the photograph. The trackers withdraw as focus goes from 0 (sand) to 1 (photograph). */
   const focusSection = active.el.hasAttribute('data-original-on-focus') ? active.el.closest<HTMLElement>('#about') : null;
+  const photoToggle = focusSection?.querySelector<HTMLButtonElement>('#about-photo-toggle');
+  let restProgress = 0;
+  if (focusSection) {
+    const photo = active.el;
+    layer.style.transition = 'opacity 0ms ease-in-out';
+    const syncOpacity = () => {
+      layer.style.transitionDuration = photo.dataset.sandOriginalFade ?? '0ms';
+      layer.style.opacity = photo.hasAttribute('data-sand-original-visible') ? '0' : '1';
+    };
+    new MutationObserver(syncOpacity).observe(photo, { attributes: true, attributeFilter: ['data-sand-original-fade', 'data-sand-original-visible'] });
+    syncOpacity();
+  }
   let focus = settings().motion ? 0 : 1;
   let baseDrift = 0, baseSplash = 0, baseHang = 0, baseDepth = 0;   // where the Settings page left the sand
   const ease = (t: number) => t * t * (3 - 2 * t);
@@ -236,6 +248,7 @@ async function start(marks: Mark[]) {
     // photograph keeps the colours it was taken with, whatever the page's theme and colour controls say
     cover: active.el.hasAttribute('data-cover'),
     trueColour: active.el.hasAttribute('data-original-on-focus'),
+    fitFrame: !!focusSection,
     frameOf,
     height: narrow ? 256 : 512,   // 524,288 grains; half of that on a phone
     maskOf: () => mask,
@@ -244,7 +257,21 @@ async function start(marks: Mark[]) {
       if (now - moved < 400 || now - measuredAt > 400) { measuredAt = now; measure(); pick(); }
       E.reframe();
       paintMask();
+      if (photoToggle) {
+        const settled = started && focus === 1 && !E.isGathering() && !frameStarted && pictureOf(active) === E.S.pic;
+        const live = settings().motion;
+        restProgress = settled ? Math.min(1, restProgress + E.U.uDt.value / 0.55) : 0;
+        E.U.uRest.value = settled && !live ? 1 : ease(restProgress);
+        if (photoToggle.disabled) {
+          E.pointerOff();
+          E.U.uKick.value = 0;
+        }
+      }
     },
+    afterFrame: photoToggle && (() => {
+      const disabled = E.U.uRest.value !== 1;
+      if (photoToggle.disabled !== disabled) photoToggle.disabled = disabled;
+    }),
   });
 
   new ResizeObserver(([entry]) => {
@@ -300,6 +327,7 @@ async function start(marks: Mark[]) {
     E.S.strength = best.strength;
     const picture = pictureOf(best);
     if (!started || picture === E.S.pic) return false;
+    restProgress = 0;
     E.setPic(picture, settings().motion);
     return true;
   }
@@ -307,7 +335,10 @@ async function start(marks: Mark[]) {
 
   // the canvas lets the pointer through to the page, so the grains are stirred from the window
   addEventListener('pointermove', (e) => E.pointerAt(e.clientX, e.clientY), { passive: true });
-  addEventListener('pointerdown', (e) => { E.pointerAt(e.clientX, e.clientY); E.kickAt(e.clientX, e.clientY); }, { passive: true });
+  addEventListener('pointerdown', (e) => {
+    if (photoToggle?.contains(e.target as Node)) return;
+    E.pointerAt(e.clientX, e.clientY); E.kickAt(e.clientX, e.clientY);
+  }, { passive: true });
   document.addEventListener('mouseout', (e) => { if (!e.relatedTarget) E.pointerOff(); });
   addEventListener('blur', () => E.pointerOff());
 

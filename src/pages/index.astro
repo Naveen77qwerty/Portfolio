@@ -77,6 +77,9 @@ const contacts = [
       <h2 class="text-3xl font-medium leading-none tracking-tight text-mute sm:text-5xl" data-title>About Me</h2>
       <div id="about-photo" class:list={['relative mx-auto my-6 lg:absolute lg:right-0 lg:top-1/2 lg:m-0 lg:-translate-y-1/2', aboutLayout.frame]}>
         <SandImage src={`/assets/About_me_assets/${aboutImage}`} alternateSrcs={["/assets/About_me_assets/About_Me2", "/assets/About_me_assets/About_Me3"]} alt="" background phoneAlign="center" flush originalOnFocus />
+        <button id="about-photo-toggle" type="button" class="group absolute inset-0 w-full cursor-pointer disabled:cursor-default" aria-label="Show original About Me photo" aria-pressed="false" disabled>
+          <span aria-hidden="true" class="pointer-events-none absolute inset-0 bg-contain bg-center bg-no-repeat opacity-0 transition-opacity ease-in-out group-aria-pressed:opacity-100"></span>
+        </button>
       </div>
       <div class={aboutLayout.text}>
         {profile.about.map((p) => <p class="mx-auto mt-0 max-w-2xl text-lg leading-relaxed lg:mx-0 lg:mt-6">{p}</p>)}
@@ -254,11 +257,28 @@ const contacts = [
   const isOpen = (p: (typeof panels)[number]) => p.btn.getAttribute('aria-expanded') === 'true';
   const aboutPhoto = document.getElementById('about-photo')!;
   const sidePhoto = document.getElementById('side-photo')!;
-  const photo = aboutPhoto.querySelector('[data-sand]')!;
+  const photo = aboutPhoto.querySelector<HTMLElement>('[data-sand]')!;
+  const photoToggle = document.querySelector<HTMLButtonElement>('#about-photo-toggle')!;
+  const originalPhoto = photoToggle.querySelector('span')!;
+  const setOriginalPhoto = (visible: boolean, animate = true) => {
+    const duration = `${animate ? 220 * speedK() : 0}ms`;
+    originalPhoto.style.transitionDuration = duration;
+    photo.dataset.sandOriginalFade = duration;
+    if (visible) {
+      const alternates = photo.dataset.sandAlternateSrcs?.split('|');
+      const src = alternates?.[Number(photo.dataset.sandAlternateActive)] ?? photo.dataset.src;
+      originalPhoto.style.backgroundImage = `url("${src}")`;
+    }
+    photoToggle.setAttribute('aria-pressed', String(visible));
+    photo.toggleAttribute('data-sand-original-visible', visible);
+  };
+  photoToggle.addEventListener('click', () => {
+    setOriginalPhoto(photoToggle.getAttribute('aria-pressed') !== 'true');
+  });
   const about = document.getElementById('about')!;
   let sideBox = document.getElementById('technologies')!;   // the open block the portrait stands beside
   const wide = matchMedia('(min-width: 1024px)');
-  /* On desktop (Technologies shows About_Me2, Certifications About_Me3) the portrait runs from the first line of the About paragraph down to the bottom of the table, and
+  /* On desktop (Technologies shows About_Me2, Certifications About_Me3) the portrait is sized from the first line of the About paragraph down to the bottom of the table, and
      is as wide as that height needs (3:4, plus the sand's margin). The words beside it give up exactly that much
      room. Its width comes from the table's final height, so it does not jitter while the table is still opening. */
   const fitSidePhoto = () => {
@@ -277,7 +297,7 @@ const contacts = [
     const least = 38 * parseFloat(getComputedStyle(document.documentElement).fontSize);
     const finalHeight = Math.max(box.top - a.top + sideBox.scrollHeight - top, least);
     const width = Math.round(finalHeight * 0.75) + 36;
-    sidePhoto.style.top = `${top}px`;
+    sidePhoto.style.top = `calc(${top}px - 1rem)`;
     sidePhoto.style.height = `${Math.max(box.bottom - a.top - top, least)}px`;
     about.style.minHeight = `${top + Math.max(box.bottom - a.top - top, least) + 64}px`;
     sidePhoto.style.width = `${width}px`;
@@ -289,13 +309,15 @@ const contacts = [
   wide.addEventListener('change', fitSidePhoto);
   addEventListener('resize', fitSidePhoto);
   const showSidePhoto = (id: keyof typeof sideBoxes, open: boolean) => {
+    photoToggle.disabled = true;
     aboutPhoto.hidden = open;
     sidePhoto.hidden = !open;
-    (open ? sidePhoto : aboutPhoto).append(photo);
+    (open ? sidePhoto : aboutPhoto).append(photo, photoToggle);
     if (open) {
       sideBox = sideBoxes[id];
-      (photo as HTMLElement).dataset.sandAlternateActive = String(Object.keys(sideBoxes).indexOf(id));
-    } else delete (photo as HTMLElement).dataset.sandAlternateActive;
+      photo.dataset.sandAlternateActive = String(Object.keys(sideBoxes).indexOf(id));
+    } else delete photo.dataset.sandAlternateActive;
+    setOriginalPhoto(false, false);
     fitSidePhoto();
   };
 

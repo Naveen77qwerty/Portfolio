@@ -26,7 +26,7 @@ export function sample() {
 /* ---------- the sand, on the GPU ---------- */
 const COMMON = `
 uniform sampler2D tA;
-uniform float uTime, uDt, uTravelTime, uTravelChange, uHang, uMelt, uSplash, uDrift, uDepth, uMouseOn, uKick;
+uniform float uTime, uDt, uTravelTime, uTravelChange, uHang, uMelt, uSplash, uDrift, uDepth, uMouseOn, uKick, uRest;
 uniform vec3 uMouse; uniform vec2 uMouseVel, uKickPos, uLineP, uLineN;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 vec3 flow(vec3 p, float t){
@@ -37,6 +37,15 @@ vec3 flow(vec3 p, float t){
 float gatherAmt(float s1){ float since = uTravelTime - uTravelChange; float delay = s1 * uHang; return smoothstep(delay, delay + 0.35 + uHang * 0.6, since); }
 float isBlower(vec2 home, float s3, float g){ float sd = dot(home - uLineP, uLineN); return step(s3, smoothstep(0.0, 0.6, sd) * uDrift * 0.9) * step(0.98, g); }
 float lifeRate(float s2){ return (0.16 + 0.42 * s2) * (0.35 + uDrift); }
+float grainRest(vec2 home, vec2 p){
+  if (uRest < 1.0) return uRest;
+  float movement = uMouseOn * smoothstep(0.02, 0.15, length(uMouseVel));
+  float mouseDist = min(distance(home, uMouse.xy), distance(p, uMouse.xy));
+  float kickDist = min(distance(home, uKickPos), distance(p, uKickPos));
+  float mouse = movement * (1.0 - smoothstep(0.22, 0.42, mouseDist));
+  float kick = smoothstep(0.001, 0.01, uKick) * (1.0 - smoothstep(0.65, 0.85, kickDist));
+  return 1.0 - max(mouse, kick);
+}
 `;
 const velShader = COMMON + `
 void main(){
@@ -72,7 +81,7 @@ void main(){
   }
   v += acc * uDt;
   v *= exp(-uDt * mix(1.3, 5.2, uSplash));
-  gl_FragColor = vec4(v, 1.0);
+  gl_FragColor = vec4(v * (1.0 - grainRest(home.xy, p.xy)), 1.0);
 }`;
 const posShader = COMMON + `
 void main(){
@@ -90,7 +99,8 @@ void main(){
   } else {
     life = max(life - uDt * 1.5, 0.0);
   }
-  gl_FragColor = vec4(P.xyz + v * uDt, life);
+  float rest = grainRest(home.xy, P.xy);
+  gl_FragColor = vec4(mix(P.xyz + v * uDt, home, rest), life * (1.0 - rest));
 }`;
 const ptsVert = `
 uniform sampler2D tPos; uniform sampler2D tVel; uniform sampler2D tA; uniform sampler2D tB; uniform sampler2D tColor;
@@ -213,6 +223,7 @@ const PAPER_DARK = raw(0x050506), PAPER_LIGHT = raw(0xf2f1ed);
  *   cover              fill the box and spill over its edges, instead of fitting the whole picture inside it
  *   trueColour         the picture keeps its own colours whatever the page's colour settings say
  *   onMeta, onFail, onPicked
+ *   afterFrame()       runs after a frame is drawn
  */
 export function createSandEngine(o) {
   const root = document.documentElement;
@@ -229,7 +240,7 @@ export function createSandEngine(o) {
     gain: 1, grainSize: 1, hud: 1, flat: 0 };
   const U = {
     tA: { value: null }, uTime: { value: 0 }, uDt: { value: 1 / 60 }, uTravelTime: { value: 0 }, uTravelChange: { value: 0 }, uHang: { value: 2 }, uMelt: { value: 0 },
-    uSplash: { value: 0.7 }, uDrift: { value: 0.8 }, uDepth: { value: 0.6 }, uMouseOn: { value: 0 }, uKick: { value: 0 },
+    uSplash: { value: 0.7 }, uDrift: { value: 0.8 }, uDepth: { value: 0.6 }, uMouseOn: { value: 0 }, uKick: { value: 0 }, uRest: { value: 0 },
     uMouse: { value: new THREE.Vector3(9, 9, 0) }, uMouseVel: { value: new THREE.Vector2() }, uKickPos: { value: new THREE.Vector2(9, 9) },
     uLineP: { value: new THREE.Vector2() }, uLineN: { value: new THREE.Vector2(1, 0) },
   };
@@ -380,7 +391,9 @@ export function createSandEngine(o) {
     const fw = Math.max(30, FRAME.r - FRAME.l), fh = Math.max(30, FRAME.b - FRAME.t);
     // `cover`: the box is filled edge to edge and whatever does not fit falls outside it, the way a background
     // photograph fills its section at any shape of screen; otherwise the picture is fitted inside the box
-    camera.position.setLength(Math[o.cover ? 'min' : 'max'](e.Y * 1.1 * h / (fh * t), e.X * 1.08 * h / (fw * t)));
+    // About photos share this frame with a contained original, so they use the full fit without camera padding.
+    const padY = o.fitFrame ? 1 : 1.1, padX = o.fitFrame ? 1 : 1.08;
+    camera.position.setLength(Math[o.cover ? 'min' : 'max'](e.Y * padY * h / (fh * t), e.X * padX * h / (fw * t)));
     const cx = (FRAME.l + FRAME.r) / 2, cy = (FRAME.t + FRAME.b) / 2;    // a box off the middle of the canvas tilts the lens instead of
     if (Math.abs(cx - w / 2) > 0.5 || Math.abs(cy - h / 2) > 0.5) camera.setViewOffset(w, h, w / 2 - cx, h / 2 - cy, w, h);
     else camera.clearViewOffset();                                       // cropping it, so grains still swarm in from outside the box
@@ -494,6 +507,7 @@ export function createSandEngine(o) {
 
   /* ---------- loop ---------- */
   const clock = new THREE.Clock(); let frame = 0, lightAng = 0, raf = 0, running = false, forcedDt = 0;
+  const isGathering = () => U.uTravelTime.value - U.uTravelChange.value < 0.35 + 1.6 * U.uHang.value;
   function step() {
     const rawDt = forcedDt || clock.getDelta(), real = Math.min(rawDt, 1 / 30);
     paperMix += ((S.white ? 1 : 0) - paperMix) * (1 - Math.exp(-real * 7));
@@ -507,8 +521,7 @@ export function createSandEngine(o) {
     baseAlpha = (0.27 + 0.38 * Math.max(paperMix, o.transparent ? 0.5 : 0)) * Math.sqrt(524288 / (N * LOD_KEEP[lod])) * S.strength * S.gain;
     mode.uniforms.uAlpha.value = baseAlpha;
     mode.uniforms.uSize.value = baseSize * S.grainSize;
-    const travelDuration = 0.35 + 1.6 * U.uHang.value;
-    const traveling = U.uTravelTime.value - U.uTravelChange.value < travelDuration;
+    const traveling = isGathering();
     const dt = real * (traveling ? TRAVEL_RATE : S.speed);
     U.uDt.value = dt; U.uTime.value += real * S.speed; U.uTravelTime.value += real * TRAVEL_RATE;
     U.uKick.value *= Math.exp(-dt * 7); U.uMouseVel.value.multiplyScalar(Math.exp(-real * 6));
@@ -522,12 +535,12 @@ export function createSandEngine(o) {
     const bth = U.uTime.value * BREATH_W; m.uBreath.value = (Math.sin(bth) + 0.089 * Math.sin(2.0 * bth)) / 1.0153 * (1 - S.flat);
     m.uFlat.value = S.flat;
     if (rawDt > 1 / 40) slowFrames++; else slowFrames = 0;                    // a long frame, judged on the unclamped clock
-    if (slowFrames > 45 && lod < LOD_KEEP.length - 1) {
+    if (slowFrames > 45 && lod < LOD_KEEP.length - 1 && U.uRest.value < 1) {
       lod++; slowFrames = 0; points.geometry.setDrawRange(0, pointsNow()); paint(); meta();
     }
     m.tVel.value = gpu.getCurrentRenderTarget(velVar).texture;
     m.uCamZ.value = camera.position.length();
-    if (S.scan) {
+    if (S.scan && U.uRest.value < 1) {
       const zf = 0.5 * U.uDepth.value + 0.04, PASS = 1.1, REST = 2.4;    // a quick pass through the depth, then a pause
       if (scanRestart) { scanT = 0; scanRestart = false; }
       scanT = (scanT + dt) % (PASS + REST);
@@ -550,7 +563,8 @@ export function createSandEngine(o) {
       if (!maskTex) { maskTex = new THREE.Texture(); maskTex.minFilter = maskTex.magFilter = THREE.LinearFilter; maskTex.flipY = false; }
       maskTex.image = mask; maskTex.needsUpdate = true; m.uMask.value = maskTex; m.uMaskOn.value = 1;
     } else m.uMaskOn.value = 0;
-    if (S.trails) {
+    const disturbed = U.uKick.value > 0.001 || (U.uMouseOn.value > 0.5 && U.uMouseVel.value.lengthSq() > 0.0004);
+    if (S.trails && (U.uRest.value < 1 || disturbed)) {
       const fEff = 1 - Math.pow(1 - S.fade, real * 60);              // same trail length at 60 Hz or 120 Hz
       m.uAlpha.value = baseAlpha;
       fadeMat.uniforms.uFade.value = trailReset ? 1 : fEff; trailReset = false;
@@ -568,6 +582,7 @@ export function createSandEngine(o) {
       renderer.clear(); renderer.render(scene, camera);
     }
     overlay(); frame++;
+    o.afterFrame?.();
   }
   function loop() {
     if (!running) return;
@@ -593,7 +608,7 @@ export function createSandEngine(o) {
   }
 
   return {
-    S, U, LINE, setLine, size, reframe, paint, meta, pickTrackers, weighAll, setPic, controls,
+    S, U, LINE, setLine, size, reframe, paint, meta, pickTrackers, weighAll, setPic, controls, isGathering,
     get total() { return N; },
     get pictures() { return pictures; },
     get count() { return packs.length; },
