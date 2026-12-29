@@ -77,8 +77,8 @@ const contacts = [
       <h2 class="text-3xl font-medium leading-none tracking-tight text-mute sm:text-5xl" data-title>About Me</h2>
       <div id="about-photo" class:list={['relative mx-auto my-6 lg:absolute lg:right-0 lg:top-1/2 lg:m-0 lg:-translate-y-1/2', aboutLayout.frame]}>
         <SandImage src={`/assets/About_me_assets/${aboutImage}`} alternateSrcs={["/assets/About_me_assets/About_Me2", "/assets/About_me_assets/About_Me3"]} alt="" background phoneAlign="center" flush originalOnFocus />
-        <button id="about-photo-toggle" type="button" class="group absolute inset-0 w-full cursor-pointer disabled:cursor-default" aria-label="Show original About Me photo" aria-pressed="false" disabled>
-          <span aria-hidden="true" class="pointer-events-none absolute inset-0 bg-contain bg-center bg-no-repeat opacity-0 transition-opacity ease-in-out group-aria-pressed:opacity-100"></span>
+        <button id="about-photo-toggle" type="button" class="group absolute inset-0 w-full cursor-pointer disabled:cursor-default" aria-label="Show original About Me photo" aria-description="Drag to rotate the photo with a mouse" aria-pressed="false" disabled>
+          <span aria-hidden="true" class="pointer-events-none absolute inset-0 origin-top-left bg-contain bg-center bg-no-repeat opacity-0 transition-opacity ease-in-out group-aria-pressed:opacity-100"></span>
         </button>
       </div>
       <div class={aboutLayout.text}>

@@ -147,11 +147,18 @@ void main(){
 }`;
 
 /* ---------- weighing: a picture becomes N grains, with a guessed depth and its slope ---------- */
-function weigh(src, flip, N, even) {
+const PHOTO_CORNER = 0.045; // fraction of the photo's shorter edge
+function weigh(src, flip, N, even, rounded) {
   const sc = Math.min(1, 520 / Math.max(src.width, src.height));
   const w = Math.max(4, Math.round(src.width * sc)), h = Math.max(4, Math.round(src.height * sc));
   const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0, w, h);
+  const x = c.getContext('2d', { willReadFrequently: true });
+  if (rounded) {
+    x.beginPath();
+    x.roundRect(0, 0, w, h, Math.min(w, h) * PHOTO_CORNER);
+    x.clip();
+  }
+  x.drawImage(src, 0, 0, w, h);
   const d = x.getImageData(0, 0, w, h).data, n = w * h, L = new Float32Array(n), Al = new Float32Array(n);
   let mean = 0, ws = 0, colorWeight = 0;
   for (let i = 0; i < n; i++) {
@@ -222,6 +229,7 @@ const PAPER_DARK = raw(0x050506), PAPER_LIGHT = raw(0xf2f1ed);
  *   maskOf()           a canvas, the size of the drawing buffer, white where words must stay legible
  *   cover              fill the box and spill over its edges, instead of fitting the whole picture inside it
  *   trueColour         the picture keeps its own colours whatever the page's colour settings say
+ *   roundPhoto         round the source photo before sampling grains
  *   onMeta, onFail, onPicked
  *   afterFrame()       runs after a frame is drawn
  */
@@ -294,7 +302,7 @@ export function createSandEngine(o) {
   function weighAll() {
     packs.forEach(p => { p.tA.dispose(); p.tB.dispose(); p.tColor.dispose(); });
     const flip = S.white && S.trueWhite && !S.trueColour;
-    packs = pictures.map(src => { const w = weigh(src, flip, N, S.trueColour); return { A: w.A, tA: makeTex(w.A), tB: makeTex(w.B), tColor: makeColorTex(w.C), colorImage: w.colorImage }; });
+    packs = pictures.map(src => { const w = weigh(src, flip, N, S.trueColour, o.roundPhoto); return { A: w.A, tA: makeTex(w.A), tB: makeTex(w.B), tColor: makeColorTex(w.C), colorImage: w.colorImage }; });
     S.pic = Math.max(0, Math.min(S.pic, packs.length - 1));
   }
 
@@ -413,6 +421,33 @@ export function createSandEngine(o) {
   const v3 = new THREE.Vector3();
   const f2 = n => (n < 0 ? '−' : '+') + Math.abs(n).toFixed(2);
   const project = (wx, wy) => { v3.set(wx, wy, 0).project(camera); return v3.z < 1 ? [(v3.x + 1) / 2 * SW, (1 - v3.y) / 2 * SH] : null; };
+  const photoMatrix = new THREE.Matrix4(), photoPlane = new THREE.Matrix4();
+  function photoTransform({ left, top, width, height }) {
+    if (!width || !height) return { transform: '', clipPath: '' };
+    const { X, Y } = pictureExtent();
+    // Map the CSS background's contained pixels onto the same plane as the settled sand.
+    const scale = Math.max(2 * X / width, 2 * Y / height);
+    photoPlane.set(
+      scale, 0, 0, -width * scale / 2,
+      0, -scale, 0, height * scale / 2,
+      0, 0, 1, 0,
+      0, 0, 0, 1,
+    );
+    photoMatrix.set(
+      SW / 2, 0, 0, SW / 2 - left,
+      0, -SH / 2, 0, SH / 2 - top,
+      0, 0, 1, 0,
+      0, 0, 0, 1,
+    ).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse).multiply(photoPlane);
+    const photoWidth = 2 * X / scale, photoHeight = 2 * Y / scale;
+    const insetX = Math.max(0, (width - photoWidth) / 2);
+    const insetY = Math.max(0, (height - photoHeight) / 2);
+    const radius = o.roundPhoto ? Math.min(photoWidth, photoHeight) * PHOTO_CORNER : 0;
+    return {
+      transform: `matrix3d(${photoMatrix.elements.map(value => value.toFixed(8)).join(',')})`,
+      clipPath: `inset(${insetY.toFixed(2)}px ${insetX.toFixed(2)}px round ${radius.toFixed(2)}px)`,
+    };
+  }
   function overlay() {
     const hudA = S.strength * S.hud;
     const ink = S.white ? 'rgba(18,18,20,' : 'rgba(233,232,228,';
@@ -614,7 +649,7 @@ export function createSandEngine(o) {
     get count() { return packs.length; },
     get frameBox() { return FRAME; },
     points: () => pointsNow(),
-    project,
+    project, photoTransform,
     clear: () => renderer.clear(),
     restartScan: () => { scanRestart = true; },
     replay: () => { U.uTravelChange.value = U.uTravelTime.value; },

@@ -76,6 +76,9 @@ async function start(marks: Mark[]) {
      they form the photograph. The trackers withdraw as focus goes from 0 (sand) to 1 (photograph). */
   const focusSection = active.el.hasAttribute('data-original-on-focus') ? active.el.closest<HTMLElement>('#about') : null;
   const photoToggle = focusSection?.querySelector<HTMLButtonElement>('#about-photo-toggle');
+  const originalPhoto = photoToggle?.querySelector('span');
+  let lastPhotoTransform = '';
+  let lastPhotoClip = '';
   let restProgress = 0;
   if (focusSection) {
     const photo = active.el;
@@ -249,6 +252,7 @@ async function start(marks: Mark[]) {
     cover: active.el.hasAttribute('data-cover'),
     trueColour: active.el.hasAttribute('data-original-on-focus'),
     fitFrame: !!focusSection,
+    roundPhoto: !!focusSection,
     frameOf,
     height: narrow ? 256 : 512,   // 524,288 grains; half of that on a phone
     maskOf: () => mask,
@@ -271,6 +275,17 @@ async function start(marks: Mark[]) {
     afterFrame: photoToggle && (() => {
       const disabled = E.U.uRest.value !== 1;
       if (photoToggle.disabled !== disabled) photoToggle.disabled = disabled;
+      if (originalPhoto?.style.backgroundImage) {
+        const { transform, clipPath } = E.photoTransform(photoToggle.getBoundingClientRect());
+        if (lastPhotoTransform !== transform) {
+          lastPhotoTransform = transform;
+          originalPhoto.style.transform = transform;
+        }
+        if (lastPhotoClip !== clipPath) {
+          lastPhotoClip = clipPath;
+          originalPhoto.style.clipPath = clipPath;
+        }
+      }
     }),
   });
 
@@ -336,7 +351,7 @@ async function start(marks: Mark[]) {
   // the canvas lets the pointer through to the page, so the grains are stirred from the window
   addEventListener('pointermove', (e) => E.pointerAt(e.clientX, e.clientY), { passive: true });
   addEventListener('pointerdown', (e) => {
-    if (photoToggle?.contains(e.target as Node)) return;
+    if (photoToggle && e.composedPath().includes(photoToggle)) return;
     E.pointerAt(e.clientX, e.clientY); E.kickAt(e.clientX, e.clientY);
   }, { passive: true });
   document.addEventListener('mouseout', (e) => { if (!e.relatedTarget) E.pointerOff(); });
@@ -347,9 +362,32 @@ async function start(marks: Mark[]) {
   if (turnable) {
     document.body.style.touchAction = '';
     E.controls.enabled = false;
+    let photoPress: { id: number; x: number; y: number; dragged: boolean } | undefined;
+    let suppressPhotoClick = false;
     addEventListener('pointerdown', (e) => {
       const t = e.target as HTMLElement;
-      E.controls.enabled = e.button === 0 && !t.closest('a, button, input, label, select, textarea, h1, h2, h3, p, li, dt, dd, span, b, svg, canvas');
+      const onPhoto = !!photoToggle && e.composedPath().includes(photoToggle);
+      const rotatePhoto = onPhoto && !photoToggle.disabled && settings().motion && e.pointerType === 'mouse' && e.button === 0;
+      suppressPhotoClick = rotatePhoto;
+      if (rotatePhoto) photoPress = { id: e.pointerId, x: e.clientX, y: e.clientY, dragged: false };
+      E.controls.enabled = e.button === 0 && (rotatePhoto || !t.closest('a, button, input, label, select, textarea, h1, h2, h3, p, li, dt, dd, span, b, svg, canvas'));
+    }, true);
+    addEventListener('pointermove', (e) => {
+      if (photoPress?.id === e.pointerId && Math.hypot(e.clientX - photoPress.x, e.clientY - photoPress.y) > 5) {
+        photoPress.dragged = true;
+      }
+    }, true);
+    addEventListener('pointerup', (e) => {
+      if (photoPress?.id !== e.pointerId) return;
+      // OrbitControls captures the pointer on the body, so forward a stationary press to the button.
+      if (!photoPress.dragged && Math.hypot(e.clientX - photoPress.x, e.clientY - photoPress.y) <= 5) photoToggle?.click();
+      photoPress = undefined;
+    }, true);
+    addEventListener('pointercancel', (e) => {
+      if (photoPress?.id === e.pointerId) photoPress = undefined;
+    }, true);
+    photoToggle?.addEventListener('click', (e) => {
+      if (suppressPhotoClick && e.detail > 0) e.stopImmediatePropagation();
     }, true);
   }
 
